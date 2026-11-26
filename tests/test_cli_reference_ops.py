@@ -1,4 +1,4 @@
-"""CLI coverage for the new operator entrypoints (list-sources, crawl, list-runs,
+"""CLI coverage for the operator entrypoints (list-sources, crawl, list-runs,
 inspect-run, list-releases, compare-releases). Never touches the network -- `crawl` here
 always points at a loopback server, same pattern as tests/test_cli_crawl.py and
 tests/test_run_engine.py.
@@ -19,7 +19,7 @@ import pytest
 
 import screening_crawler.cli as cli_module
 import screening_crawler.run as run_module
-from datasets.un_sc_consolidated.crawler import adapter as real_un_adapter
+from datasets.un_sc_consolidated.crawler import connector as real_un_connector
 
 
 class _FixtureHandler(BaseHTTPRequestHandler):
@@ -52,11 +52,11 @@ def un_source_server() -> Iterator[str]:
 
 
 @pytest.fixture
-def adapter_with_endpoint(un_source_server: str, monkeypatch: pytest.MonkeyPatch):
-    adapter = copy.copy(real_un_adapter)
-    adapter.metadata = dataclasses.replace(real_un_adapter.metadata, source_endpoint=un_source_server)
-    monkeypatch.setattr(run_module, "load_adapter", lambda key: adapter)  # noqa: ARG005
-    return adapter
+def connector_with_endpoint(un_source_server: str, monkeypatch: pytest.MonkeyPatch):
+    connector = copy.copy(real_un_connector)
+    connector.metadata = dataclasses.replace(real_un_connector.metadata, base_url=un_source_server)
+    monkeypatch.setattr(run_module, "load_connector", lambda key: connector)  # noqa: ARG005
+    return connector
 
 
 def test_list_sources_reports_every_machine_dataset(capsys: pytest.CaptureFixture[str]) -> None:
@@ -65,13 +65,13 @@ def test_list_sources_reports_every_machine_dataset(capsys: pytest.CaptureFixtur
     rows = json.loads(capsys.readouterr().out)
     keys = {row["source_key"] for row in rows}
     assert "un_sc_consolidated" in keys
-    # PEP-shaped/human-intake datasets (no source_endpoint) must not be reported as live-crawlable.
+    # PEP-shaped/human-intake datasets (no base_url) must not be reported as live-crawlable.
     un_row = next(row for row in rows if row["source_key"] == "un_sc_consolidated")
     assert un_row["live_crawl_enabled"] is True
 
 
 def test_crawl_then_list_runs_then_inspect_run_round_trip(
-    tmp_path: Path, adapter_with_endpoint, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, connector_with_endpoint, capsys: pytest.CaptureFixture[str]
 ) -> None:
     crawl_args = argparse.Namespace(
         dataset="un_sc_consolidated",
@@ -105,7 +105,7 @@ def test_crawl_then_list_runs_then_inspect_run_round_trip(
 
 
 def test_list_releases_reports_published_releases(
-    tmp_path: Path, adapter_with_endpoint, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, connector_with_endpoint, capsys: pytest.CaptureFixture[str]
 ) -> None:
     crawl_args = argparse.Namespace(
         dataset="un_sc_consolidated",
@@ -124,11 +124,54 @@ def test_list_releases_reports_published_releases(
     releases = json.loads(capsys.readouterr().out)
     assert len(releases) == 1
     assert releases[0]["datasets"] == ["un_sc_consolidated"]
-    assert releases[0]["entity_count"] == 2
+    assert releases[0]["record_count"] == 2
 
     filtered = argparse.Namespace(output=tmp_path / "out", dataset="nonexistent_dataset")
     assert cli_module._list_releases(filtered) == 0
     assert json.loads(capsys.readouterr().out) == []
+
+
+def test_crawl_all_isolates_one_sources_unexpected_bug_from_the_rest(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """docs/connectors.md "Connector isolation": a single source blowing up with a genuinely
+    unexpected bug (not a typed fetch/parse/quarantine gate) must not stop `--all` from
+    finishing the rest of the batch.
+    """
+    from screening_crawler.run import CrawlRun
+
+    keys_seen: list[str] = []
+
+    def _flaky_run_source(dataset_key: str, **kwargs: object):
+        keys_seen.append(dataset_key)
+        if dataset_key == "us_ofac_sdn":
+            raise RuntimeError("synthetic unexpected connector bug")
+        run = CrawlRun(run_id="synthetic-run-id", source_key=dataset_key, trigger="cli", started_at="2024-01-01T00:00:00+00:00")
+        run.transition("PUBLISHED")
+        run.release_id = "synthetic-release-id"
+        return run
+
+    monkeypatch.setattr(cli_module, "_iter_machine_dataset_keys", lambda root: ["us_ofac_sdn", "eu_fsf"])
+    monkeypatch.setattr(cli_module, "_has_live_endpoint", lambda root, key: True)
+    monkeypatch.setattr(cli_module, "run_source", _flaky_run_source)
+
+    args = argparse.Namespace(
+        dataset=None,
+        all=True,
+        work=tmp_path / "work",
+        output=tmp_path / "out",
+        schemas=cli_module._repository_root() / "schemas",
+        timeout=5.0,
+        retries=1,
+    )
+    status = cli_module._crawl(args)
+    # Both sources were attempted -- the RuntimeError on the first never short-circuited the loop.
+    assert keys_seen == ["us_ofac_sdn", "eu_fsf"]
+    results = json.loads(capsys.readouterr().out)
+    by_dataset = {row["dataset"]: row for row in results}
+    assert by_dataset["us_ofac_sdn"]["error"] == "RuntimeError"
+    assert "error" not in by_dataset["eu_fsf"]
+    assert status == 8  # worst-outcome exit code, distinct from RunAlreadyInProgress's 7
 
 
 def test_compare_releases_reports_added_modified_removed(
@@ -150,11 +193,11 @@ def test_compare_releases_reports_added_modified_removed(
         thread.start()
         try:
             host, port = httpd.server_address[:2]
-            adapter = copy.copy(real_un_adapter)
-            adapter.metadata = dataclasses.replace(
-                real_un_adapter.metadata, source_endpoint=f"http://{host}:{port}/x.xml"
+            connector = copy.copy(real_un_connector)
+            connector.metadata = dataclasses.replace(
+                real_un_connector.metadata, base_url=f"http://{host}:{port}/x.xml"
             )
-            monkeypatch.setattr(run_module, "load_adapter", lambda key: adapter)  # noqa: ARG005
+            monkeypatch.setattr(run_module, "load_connector", lambda key: connector)  # noqa: ARG005
             args = argparse.Namespace(
                 dataset="un_sc_consolidated",
                 all=False,
@@ -182,5 +225,7 @@ def test_compare_releases_reports_added_modified_removed(
     # SYN-ORG-001 removed, SYN-ORG-002 added, the individual record modified (name changed).
     assert result["summary"]["removed"] == 1
     assert result["summary"]["added"] == 1
-    assert result["summary"]["modified"] == 1
-    assert {row["entity_id"] for row in result["removed"]} != {row["entity_id"] for row in result["added"]}
+    assert result["summary"]["amended"] == 1
+    added_ids = {row["source_record_id"] for row in result["added"]}
+    removed_ids = {row["source_record_id"] for row in result["removed"]}
+    assert added_ids != removed_ids

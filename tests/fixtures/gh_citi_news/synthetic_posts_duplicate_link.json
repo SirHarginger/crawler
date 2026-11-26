@@ -1,0 +1,146 @@
+[
+ {
+  "id": 900001,
+  "type": "post",
+  "format": "standard",
+  "status": "publish",
+  "date_gmt": "2099-03-02T09:15:00",
+  "modified_gmt": "2099-03-02T11:40:00",
+  "slug": "synthetic-minister-launches-fund",
+  "link": "https://www.citinewsroom.com/2099/03/synthetic-minister-launches-fund/",
+  "guid": {
+   "rendered": "https://www.citinewsroom.com/?p=900001"
+  },
+  "title": {
+   "rendered": "Synthetic Minister launches placeholder development fund"
+  },
+  "excerpt": {
+   "rendered": "<p>Synthetic Minister has launched a fund [&hellip;]</p>"
+  },
+  "content": {
+   "rendered": "<p class=\"isSelectedEnd\">Synthetic Minister has launched a GHS5 million placeholder development fund in Faketown, describing it as a boost for local enterprise.</p><p>The fund will be administered by the Faketown Assembly, the Minister said on Monday, March 2, 2099. He said no beneficiary had yet been selected.</p><p>&nbsp;</p><p>\u201cThis is a placeholder programme and nothing here describes a real person,\u201d the Minister added.</p>"
+  },
+  "categories": [
+   1,
+   2
+  ],
+  "tags": [
+   11,
+   12
+  ],
+  "_embedded": {
+   "author": [
+    {
+     "name": "Ama Synthetic"
+    }
+   ],
+   "wp:featuredmedia": [
+    {
+     "source_url": "https://www.citinewsroom.com/wp-content/uploads/2099/03/lead.jpeg",
+     "media_type": "image",
+     "mime_type": "image/jpeg"
+    }
+   ],
+   "wp:term": [
+    [
+     {
+      "taxonomy": "category",
+      "name": "General"
+     },
+     {
+      "taxonomy": "category",
+      "name": "Slider"
+     }
+    ],
+    [
+     {
+      "taxonomy": "post_tag",
+      "name": "Faketown"
+     },
+     {
+      "taxonomy": "post_tag",
+      "name": "Placeholder Fund"
+     }
+    ],
+    [
+     {
+      "taxonomy": "author",
+      "name": "Ama Synthetic"
+     }
+    ]
+   ]
+  }
+ },
+ {
+  "id": 900099,
+  "type": "post",
+  "format": "standard",
+  "status": "publish",
+  "date_gmt": "2099-03-02T09:15:00",
+  "modified_gmt": "2099-03-02T11:40:00",
+  "slug": "synthetic-minister-launches-fund",
+  "link": "https://www.citinewsroom.com/2099/03/synthetic-minister-launches-fund/",
+  "guid": {
+   "rendered": "https://www.citinewsroom.com/?p=900001"
+  },
+  "title": {
+   "rendered": "Same link, later id"
+  },
+  "excerpt": {
+   "rendered": "<p>Synthetic Minister has launched a fund [&hellip;]</p>"
+  },
+  "content": {
+   "rendered": "<p class=\"isSelectedEnd\">Synthetic Minister has launched a GHS5 million placeholder development fund in Faketown, describing it as a boost for local enterprise.</p><p>The fund will be administered by the Faketown Assembly, the Minister said on Monday, March 2, 2099. He said no beneficiary had yet been selected.</p><p>&nbsp;</p><p>\u201cThis is a placeholder programme and nothing here describes a real person,\u201d the Minister added.</p>"
+  },
+  "categories": [
+   1,
+   2
+  ],
+  "tags": [
+   11,
+   12
+  ],
+  "_embedded": {
+   "author": [
+    {
+     "name": "Ama Synthetic"
+    }
+   ],
+   "wp:featuredmedia": [
+    {
+     "source_url": "https://www.citinewsroom.com/wp-content/uploads/2099/03/lead.jpeg",
+     "media_type": "image",
+     "mime_type": "image/jpeg"
+    }
+   ],
+   "wp:term": [
+    [
+     {
+      "taxonomy": "category",
+      "name": "General"
+     },
+     {
+      "taxonomy": "category",
+      "name": "Slider"
+     }
+    ],
+    [
+     {
+      "taxonomy": "post_tag",
+      "name": "Faketown"
+     },
+     {
+      "taxonomy": "post_tag",
+      "name": "Placeholder Fund"
+     }
+    ],
+    [
+     {
+      "taxonomy": "author",
+      "name": "Ama Synthetic"
+     }
+    ]
+   ]
+  }
+ }
+]

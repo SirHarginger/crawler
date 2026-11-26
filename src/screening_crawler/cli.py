@@ -1,4 +1,4 @@
-"""CLI commands for fixture development, live acquisition, and bundle verification."""
+"""CLI commands for fixture development, live acquisition, scheduling, and bundle verification."""
 
 from __future__ import annotations
 
@@ -7,27 +7,32 @@ import hashlib
 import json
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 from . import __version__
 from .acquisition import Acquirer, FetchRequest, FetchResponse, SnapshotAssembler
-from .datasets import DatasetAdapter, DatasetMetadata, load_adapter
-from .diff import diff_releases
+from .connectors import Connector, SourceConfig, load_connector
 from .locking import RunAlreadyInProgress
 from .model import CompletenessEvidence, CompletenessKind, DistributionRestriction
-from .name_library import OrthographyVariantTable
-from .normalization import AdditiveNormalizer, GhanaianNameRule
-from .pep import PepSourceAdapter, load_pep_adapter
+from .pep import PepConnector, load_pep_connector
 from .pipeline import DatasetBuild, process_pep_snapshot, process_snapshot
+from .record_diff import diff_raw_records
 from .release import ReleaseBuilder, ReleaseInput, ReleaseVersions
-from .release_reader import read_entities, read_manifest
-from .run import CrawlRunStore, exit_code_for, run_source
+from .release_reader import read_manifest, read_raw_records
+from .review_package import build_review_package
+from .run import CrawlRunStore, exit_code_for, run_source, sanitize_error
+from .scheduling import Decision, decide
 from .storage import LocalBlobStore
+from .survey import NetworkDown, Survey, read_leads, write_table
+from .traffic import HostGate, host_of
 from .transport import HttpFetchTransport
 from .validation import validate_release_bundle
 
 _FIXED_FIXTURE_TIME = datetime(2024, 3, 1, 12, 0, tzinfo=UTC)
+
 
 
 def _repository_root() -> Path:
@@ -35,37 +40,19 @@ def _repository_root() -> Path:
 
 
 def _git_revision() -> str:
-    """screening-engine's manifest schema requires a real (non-null) crawler_revision,
-    7-64 hex characters. Read the checked-out commit rather than pin a stale constant, so a
-    release always names the exact revision that produced it."""
+    """screening-engine's ingestion boundary requires a real (non-null) crawler_revision,
+    7-64 hex characters: the checked-out commit, or CRAWLER_REVISION in a container image
+    (run.py::_git_revision, the one implementation)."""
+    from screening_crawler.run import _git_revision as revision
+
     try:
-        result = subprocess.run(
-            ["git", "rev-parse", "HEAD"],
-            cwd=_repository_root(),
-            capture_output=True,
-            text=True,
-            check=True,
-            timeout=5,
-        )
+        return revision(_repository_root())
     except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
         raise RuntimeError(
             "could not determine the checked-out git revision; a release manifest requires "
-            "one (crawler_revision) -- run from within the repository's git checkout"
+            "one (crawler_revision) -- run from within the repository's git checkout, or set "
+            "CRAWLER_REVISION"
         ) from exc
-    revision = result.stdout.strip()
-    if not revision:
-        raise RuntimeError("git rev-parse HEAD returned no revision")
-    return revision
-
-
-def _ghanaian_name_rule() -> GhanaianNameRule:
-    # Still an empty placeholder pending a reviewed corpus (see
-    # datasets/gh_name_library/orthography_variants.yml); loading it here
-    # rather than constructing a bare GhanaianNameRule() makes the artifact
-    # -- not this function -- the single source of truth for the version
-    # stamped onto every projection statement.
-    path = _repository_root() / "datasets/gh_name_library/orthography_variants.yml"
-    return OrthographyVariantTable.from_path(path).to_rule()
 
 
 def _validate_release(args: argparse.Namespace) -> int:
@@ -75,7 +62,7 @@ def _validate_release(args: argparse.Namespace) -> int:
 
 
 def _publish_release(
-    adapter: DatasetAdapter | PepSourceAdapter,
+    connector: Connector | PepConnector,
     build: DatasetBuild,
     *,
     output: Path,
@@ -83,19 +70,16 @@ def _publish_release(
     generated_at: datetime,
 ) -> Path:
     release_input = ReleaseInput(
-        datasets=(adapter.metadata,),
+        datasets=(connector.metadata,),
         snapshots=(build.snapshot,),
         source_records=build.source_records,
-        projections=(build.projection,),
-        field_coverages={adapter.metadata.key: build.field_coverage},
-        domain_objects=build.domain_objects,
+        field_coverages={connector.metadata.key: build.field_coverage},
         pep_assertions=build.pep_assertions,
     )
     builder = ReleaseBuilder(
         schemas,
         ReleaseVersions(
-            release_schema_version="1.0",
-            ftm_schema_version="followthemoney-pinned-by-deployment",
+            release_schema_version="2.0",
             crawler_version=__version__,
             crawler_revision=_git_revision(),
         ),
@@ -104,18 +88,18 @@ def _publish_release(
 
 
 def _fixture_release(args: argparse.Namespace) -> int:
-    from datasets.un_sc_consolidated.crawler import adapter
+    from datasets.un_sc_consolidated.crawler import connector
 
     fixture = args.fixture.read_bytes()
     store = LocalBlobStore(args.work / "capture_store")
     acquirer = Acquirer(
         store,
         crawler_version=__version__,
-        parser_version=adapter.parser.version,
+        parser_version=connector.parser.version,
         runtime_version="fixture-runtime-v1",
     )
     artifact = acquirer.capture_response(
-        source_key=adapter.metadata.key,
+        source_key=connector.metadata.key,
         response=FetchResponse(
             request_url="fixture://un_sc_consolidated/synthetic.xml",
             status=200,
@@ -125,20 +109,14 @@ def _fixture_release(args: argparse.Namespace) -> int:
         retrieved_at=_FIXED_FIXTURE_TIME,
         restriction=DistributionRestriction.PUBLIC,
     )
-    assembler = SnapshotAssembler(adapter.metadata.key, expected_parts=1)
+    assembler = SnapshotAssembler(connector.metadata.key, expected_parts=1)
     assembler.add(artifact)
     snapshot = assembler.finalize(
         CompletenessEvidence(CompletenessKind.SINGLE_FILE, {"fixture": True})
     )
-    build = process_snapshot(
-        adapter,
-        snapshot,
-        store,
-        observed_at=_FIXED_FIXTURE_TIME,
-        normalizer=AdditiveNormalizer(adapter.metadata.normalization_version, (_ghanaian_name_rule(),)),
-    )
+    build = process_snapshot(connector, snapshot, store, observed_at=_FIXED_FIXTURE_TIME)
     destination = _publish_release(
-        adapter, build, output=args.output, schemas=args.schemas, generated_at=_FIXED_FIXTURE_TIME
+        connector, build, output=args.output, schemas=args.schemas, generated_at=_FIXED_FIXTURE_TIME
     )
     print(json.dumps({"release": str(destination), "status": "published"}, sort_keys=True))
     return 0
@@ -147,21 +125,19 @@ def _fixture_release(args: argparse.Namespace) -> int:
 def _crawl_dataset(args: argparse.Namespace) -> int:
     """Fetch a dataset's live source endpoint and publish a release from it.
 
-    Requires ``metadata.yml``'s ``source_endpoint`` to already be set to a
-    confirmed publisher URL — this command never guesses one (see the
-    README's "Live crawl is unavailable" troubleshooting entry). Only the
-    single-file case is handled; multi-part/paginated sources need an
-    adapter-specific acquisition loop, not yet wired here.
+    Requires ``metadata.yml``'s ``base_url`` to already be set to a confirmed publisher URL --
+    this command never guesses one. Only the single-file case is handled; multi-part/paginated
+    sources need a connector-specific acquisition loop, not yet wired here.
     """
 
-    adapter = load_adapter(args.dataset)
-    metadata = adapter.metadata
+    connector = load_connector(args.dataset)
+    metadata = connector.metadata
     metadata.validate()
-    if not metadata.source_endpoint:
+    if not metadata.base_url:
         raise ValueError(
-            f"datasets/{args.dataset}/metadata.yml has no source_endpoint configured. "
+            f"datasets/{args.dataset}/metadata.yml has no base_url configured. "
             "Confirm the current publisher URL and format from a primary source before "
-            "enabling live acquisition, then set source_endpoint explicitly."
+            "enabling live acquisition, then set base_url explicitly."
         )
 
     conditional_headers: dict[str, str] = {}
@@ -171,18 +147,12 @@ def _crawl_dataset(args: argparse.Namespace) -> int:
         conditional_headers["If-Modified-Since"] = args.if_modified_since
 
     transport = HttpFetchTransport(timeout=args.timeout, max_retries=args.retries)
-    response = transport.fetch(
-        FetchRequest(url=metadata.source_endpoint, headers=conditional_headers)
-    )
+    response = transport.fetch(FetchRequest(url=metadata.base_url, headers=conditional_headers))
 
     if response.status == 304:
         print(
             json.dumps(
-                {
-                    "dataset": metadata.key,
-                    "status": "not_modified",
-                    "url": metadata.source_endpoint,
-                },
+                {"dataset": metadata.key, "status": "not_modified", "url": metadata.base_url},
                 sort_keys=True,
             )
         )
@@ -190,11 +160,7 @@ def _crawl_dataset(args: argparse.Namespace) -> int:
 
     retrieved_at = datetime.now(UTC)
     store = LocalBlobStore(args.work / "capture_store")
-    acquirer = Acquirer(
-        store,
-        crawler_version=__version__,
-        parser_version=adapter.parser.version,
-    )
+    acquirer = Acquirer(store, crawler_version=__version__, parser_version=connector.parser.version)
     artifact = acquirer.capture_response(
         source_key=metadata.key,
         response=response,
@@ -206,15 +172,9 @@ def _crawl_dataset(args: argparse.Namespace) -> int:
     snapshot = assembler.finalize(
         CompletenessEvidence(CompletenessKind.SINGLE_FILE, {"http_status": response.status})
     )
-    build = process_snapshot(
-        adapter,
-        snapshot,
-        store,
-        observed_at=retrieved_at,
-        normalizer=AdditiveNormalizer(metadata.normalization_version, (_ghanaian_name_rule(),)),
-    )
+    build = process_snapshot(connector, snapshot, store, observed_at=retrieved_at)
     destination = _publish_release(
-        adapter, build, output=args.output, schemas=args.schemas, generated_at=retrieved_at
+        connector, build, output=args.output, schemas=args.schemas, generated_at=retrieved_at
     )
     print(
         json.dumps(
@@ -228,27 +188,22 @@ def _crawl_dataset(args: argparse.Namespace) -> int:
 def _build_pep_release(args: argparse.Namespace) -> int:
     """Build a release from a PEP-shaped dataset's reviewed intake file.
 
-    There is no live crawl for these sources (see README, "Name library" and
-    the Ghana PEP sections): a human-maintained, dual-reviewed intake file
-    *is* the artifact, not something fetched over HTTP. Only entries already
-    marked ``state: PUBLISHED`` in the intake file are ever built into a
-    release -- the parser enforces this, not this command.
+    There is no live crawl for these sources: a human-maintained, dual-reviewed intake file
+    *is* the artifact, not something fetched over HTTP. Only entries already marked
+    ``state: PUBLISHED`` in the intake file are ever built into a release -- the parser
+    enforces this, not this command.
     """
 
-    adapter = load_pep_adapter(args.dataset)
+    connector = load_pep_connector(args.dataset)
     intake_path = args.intake or (
         _repository_root() / f"datasets/{args.dataset}/intake/current.yml"
     )
     body = intake_path.read_bytes()
     store = LocalBlobStore(args.work / "capture_store")
-    acquirer = Acquirer(
-        store,
-        crawler_version=__version__,
-        parser_version=adapter.parser.version,
-    )
+    acquirer = Acquirer(store, crawler_version=__version__, parser_version=connector.parser.version)
     retrieved_at = datetime.now(UTC)
     artifact = acquirer.capture_response(
-        source_key=adapter.metadata.key,
+        source_key=connector.metadata.key,
         response=FetchResponse(
             request_url=f"local-intake://{args.dataset}/{intake_path.name}",
             status=200,
@@ -256,27 +211,21 @@ def _build_pep_release(args: argparse.Namespace) -> int:
             body=body,
         ),
         retrieved_at=retrieved_at,
-        restriction=adapter.metadata.distribution_restriction,
+        restriction=connector.metadata.distribution_restriction,
     )
-    assembler = SnapshotAssembler(adapter.metadata.key, expected_parts=1)
+    assembler = SnapshotAssembler(connector.metadata.key, expected_parts=1)
     assembler.add(artifact)
     snapshot = assembler.finalize(
         CompletenessEvidence(CompletenessKind.SINGLE_FILE, {"intake_file": True})
     )
-    build = process_pep_snapshot(
-        adapter,
-        snapshot,
-        store,
-        observed_at=retrieved_at,
-        normalizer=AdditiveNormalizer(adapter.metadata.normalization_version, (_ghanaian_name_rule(),)),
-    )
+    build = process_pep_snapshot(connector, snapshot, store, observed_at=retrieved_at)
     destination = _publish_release(
-        adapter, build, output=args.output, schemas=args.schemas, generated_at=retrieved_at
+        connector, build, output=args.output, schemas=args.schemas, generated_at=retrieved_at
     )
     print(
         json.dumps(
             {
-                "dataset": adapter.metadata.key,
+                "dataset": connector.metadata.key,
                 "status": "published",
                 "release": str(destination),
                 "published_assertions": len(build.pep_assertions),
@@ -287,24 +236,38 @@ def _build_pep_release(args: argparse.Namespace) -> int:
     return 0
 
 
+def _generate_pep_review_package(args: argparse.Namespace) -> int:
+    """Render a deterministic human-review Markdown package from a PEP-shaped dataset's
+    current intake file -- see review_package.py's module docstring. Read-only with respect to
+    the intake file itself.
+    """
+    connector = load_pep_connector(args.dataset)
+    intake_path = args.intake or (
+        _repository_root() / f"datasets/{args.dataset}/intake/current.yml"
+    )
+    document = build_review_package(args.dataset, intake_path, connector.metadata.publisher)
+    if args.output:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(document, encoding="utf-8")
+        print(json.dumps({"dataset": args.dataset, "written_to": str(args.output)}, sort_keys=True))
+    else:
+        print(document)
+    return 0
+
+
 def _record_fixture(args: argparse.Namespace) -> int:
     """Capture one live response to disk for local fixture development.
 
-    This is the offline-development counterpart described in the system
-    documentation's local-development guidance: a stable recorded input, not
-    a publishable fixture. The output is a live capture and may contain real
-    personal data (e.g. real sanctioned or PEP names); per
-    ``docs/public-private-boundary.md`` it must never be committed as-is —
-    review it, replace real values with synthetic ones, and only the
-    resulting synthetic file belongs under ``tests/fixtures/``.
+    The output is a live capture and may contain real personal data (e.g. real sanctioned or
+    PEP names); per docs/testing-and-evaluation.md it must never be committed as-is -- review
+    it, replace real values with synthetic ones, and only the resulting synthetic file belongs
+    under ``tests/fixtures/``.
     """
 
-    adapter = load_adapter(args.dataset)
-    url = args.url or adapter.metadata.source_endpoint
+    connector = load_connector(args.dataset)
+    url = args.url or connector.metadata.base_url
     if not url:
-        raise ValueError(
-            f"no --url given and datasets/{args.dataset}/metadata.yml has no source_endpoint"
-        )
+        raise ValueError(f"no --url given and datasets/{args.dataset}/metadata.yml has no base_url")
     transport = HttpFetchTransport(timeout=args.timeout, max_retries=args.retries)
     response = transport.fetch(FetchRequest(url=url, headers={}))
 
@@ -326,10 +289,7 @@ def _record_fixture(args: argparse.Namespace) -> int:
         json.dumps(
             {
                 "recorded": str(body_path),
-                "warning": (
-                    "live capture, not a synthetic fixture -- do not commit as-is; "
-                    "see docs/public-private-boundary.md"
-                ),
+                "warning": "live capture, not a synthetic fixture -- do not commit as-is",
             },
             sort_keys=True,
         )
@@ -338,17 +298,15 @@ def _record_fixture(args: argparse.Namespace) -> int:
 
 
 def _validate_dataset(args: argparse.Namespace) -> int:
-    metadata = DatasetMetadata.from_path(args.metadata)
+    metadata = SourceConfig.from_path(args.metadata)
     metadata.validate()
     print(json.dumps({"dataset": metadata.key, "status": "valid"}, sort_keys=True))
     return 0
 
 
 def _iter_machine_dataset_keys(root: Path) -> list[str]:
-    """Every `datasets/<key>/` directory that has a `metadata.yml` -- excludes
-    non-dataset directories like `gh_name_library` (a shared data artifact, no
-    metadata.yml of its own) automatically, by the same criterion `load_adapter`
-    itself depends on existing.
+    """Every `datasets/<key>/` directory that has a `metadata.yml` -- excludes non-dataset
+    directories automatically, by the same criterion `load_connector` itself depends on.
     """
     keys = []
     for entry in sorted((root / "datasets").iterdir()):
@@ -361,22 +319,28 @@ def _list_sources(args: argparse.Namespace) -> int:
     root = _repository_root()
     rows = []
     for key in _iter_machine_dataset_keys(root):
-        metadata = DatasetMetadata.from_path(root / "datasets" / key / "metadata.yml")
+        metadata = SourceConfig.from_path(root / "datasets" / key / "metadata.yml")
         rows.append(
             {
                 "source_key": metadata.key,
-                "title": metadata.title,
-                "publisher_authority": metadata.publisher_authority,
-                "risk_semantics": metadata.risk_semantics,
+                "name": metadata.name,
+                "publisher": metadata.publisher,
+                "jurisdiction": metadata.jurisdiction,
+                "category": metadata.category,
+                "authority_tier": metadata.authority_tier,
+                "official": metadata.official,
+                "connector_type": metadata.connector_type,
+                "schedule": metadata.schedule,
+                "priority": metadata.priority,
+                "enabled": metadata.enabled,
                 "legal_basis": metadata.legal_basis,
-                "expected_cadence": metadata.expected_cadence,
                 "freshness_slo_hours": metadata.freshness_slo_hours,
                 "anomaly_threshold": metadata.anomaly_threshold,
                 "distribution_restriction": metadata.distribution_restriction.value,
-                "source_endpoint": metadata.source_endpoint,
-                "live_crawl_enabled": metadata.source_endpoint is not None,
+                "change_detection": metadata.change_detection,
+                "base_url": metadata.base_url,
+                "live_crawl_enabled": metadata.base_url is not None,
                 "parser_version": metadata.parser_version,
-                "mapping_version": metadata.mapping_version,
             }
         )
     print(json.dumps(rows, sort_keys=True, indent=2))
@@ -393,25 +357,13 @@ def _crawl(args: argparse.Namespace) -> int:
     )
     results = []
     exit_codes = []
+    gate = _gate(args)
     for dataset_key in dataset_keys:
-        try:
-            run = run_source(
-                dataset_key,
-                work=args.work,
-                output=args.output,
-                schemas=args.schemas,
-                repository_root=root,
-                run_store=run_store,
-                trigger="cli",
-                timeout=args.timeout,
-                retries=args.retries,
-            )
-        except RunAlreadyInProgress as exc:
-            results.append({"dataset": dataset_key, "error": "RunAlreadyInProgress", "message": str(exc)})
-            exit_codes.append(7)
-            continue
-        results.append({"dataset": dataset_key, "run_id": run.run_id, "state": run.state, "release_id": run.release_id})
-        exit_codes.append(exit_code_for(run))
+        # Connector isolation (docs/connectors.md): one broken source never takes down a
+        # `--all` batch; run_source has already persisted its own terminal run record.
+        result, code = _run_one(dataset_key, args, root, run_store, "cli", gate)
+        results.append(result)
+        exit_codes.append(code)
     print(json.dumps(results if args.all else results[0], sort_keys=True, indent=2 if args.all else None))
     if not exit_codes:
         return 0
@@ -422,8 +374,178 @@ def _crawl(args: argparse.Namespace) -> int:
 
 
 def _has_live_endpoint(root: Path, dataset_key: str) -> bool:
-    metadata = DatasetMetadata.from_path(root / "datasets" / dataset_key / "metadata.yml")
-    return metadata.source_endpoint is not None
+    metadata = SourceConfig.from_path(root / "datasets" / dataset_key / "metadata.yml")
+    return metadata.enabled and metadata.base_url is not None
+
+
+def _decision(metadata: SourceConfig, run_store: CrawlRunStore, now: datetime) -> Decision:
+    """The planner's verdict for one source (scheduling.py): Ghana time, its window, its
+    ready_by deadline and its interval, from its own run history."""
+    runs = run_store.list_runs(metadata.key)
+    last_started = datetime.fromisoformat(runs[0].started_at) if runs else None
+    last_good = next((datetime.fromisoformat(r.started_at) for r in runs if r.healthy), None)
+    assert metadata.timing is not None
+    return decide(metadata.timing, last_started=last_started, last_good=last_good, now=now)
+
+
+def _is_due(metadata: SourceConfig, run_store: CrawlRunStore, now: datetime) -> bool:
+    return _decision(metadata, run_store, now).due
+
+
+def _gate(args: argparse.Namespace) -> HostGate | None:
+    return None if getattr(args, "no_traffic_gate", False) else HostGate(args.work / "hosts")
+
+
+def _run_one(
+    metadata_key: str, args: argparse.Namespace, root: Path, run_store: CrawlRunStore,
+    trigger: str, gate: HostGate | None,
+) -> tuple[dict[str, Any], int]:
+    try:
+        run = run_source(
+            metadata_key,
+            work=args.work,
+            output=args.output,
+            schemas=args.schemas,
+            repository_root=root,
+            run_store=run_store,
+            trigger=trigger,
+            timeout=args.timeout,
+            retries=args.retries,
+            gate=gate,
+        )
+    except RunAlreadyInProgress as exc:
+        return {"dataset": metadata_key, "error": "RunAlreadyInProgress", "message": str(exc)}, 7
+    except Exception as exc:  # noqa: BLE001 -- connector isolation (docs/connectors.md):
+        # one broken source's unanticipated bug must never stop the rest of the due batch.
+        return {"dataset": metadata_key, "error": type(exc).__name__, "message": sanitize_error(str(exc))}, 8
+    result = {"dataset": metadata_key, "run_id": run.run_id, "state": run.state, "release_id": run.release_id}
+    if run.error_code and run.state == "FETCH_FAILED":
+        result["error_code"] = run.error_code
+    return result, exit_code_for(run)
+
+
+def _crawl_due(args: argparse.Namespace) -> int:
+    """The `crawl-due` entry point a timer invokes (every 15 minutes, say): decide on Ghana time
+    which enabled, live sources are due (scheduling.py), then crawl them with one queue per
+    website -- sources on the same website run one after another at that website's pace,
+    different websites run in parallel up to `traffic.yml`'s max_parallel_hosts. Entirely
+    data-driven from `metadata.yml` and `traffic.yml`; never a hard-coded source list.
+    """
+    root = _repository_root()
+    run_store = CrawlRunStore(args.work / "runs")
+    now = datetime.now(UTC)
+    candidates = [
+        SourceConfig.from_path(root / "datasets" / key / "metadata.yml")
+        for key in _iter_machine_dataset_keys(root)
+    ]
+    due = sorted(
+        (
+            metadata
+            for metadata in candidates
+            if metadata.enabled and metadata.base_url and _is_due(metadata, run_store, now)
+        ),
+        key=lambda metadata: metadata.priority,
+    )
+    gate = _gate(args)
+    by_host: dict[str, list[SourceConfig]] = {}
+    for metadata in due:
+        assert metadata.base_url is not None
+        by_host.setdefault(host_of(metadata.base_url), []).append(metadata)
+
+    def run_host(sources: list[SourceConfig]) -> list[tuple[str, dict[str, Any], int]]:
+        return [(m.key, *_run_one(m.key, args, root, run_store, "crawl-due", gate)) for m in sources]
+
+    parallel = gate.config.max_parallel_hosts if gate is not None else 1
+    outcomes: list[tuple[str, dict[str, Any], int]] = []
+    if by_host:
+        with ThreadPoolExecutor(max_workers=min(parallel, len(by_host))) as pool:
+            for batch in pool.map(run_host, by_host.values()):
+                outcomes.extend(batch)
+    order = {metadata.key: index for index, metadata in enumerate(due)}
+    outcomes.sort(key=lambda outcome: order[outcome[0]])
+    results = [result for _, result, _ in outcomes]
+    exit_codes = [code for _, _, code in outcomes]
+    print(json.dumps({"due_count": len(due), "results": results}, sort_keys=True, indent=2))
+    return max(exit_codes) if exit_codes else 0
+
+
+def _crawl_plan(args: argparse.Namespace) -> int:
+    """What `crawl-due` would do now, and why, without fetching anything."""
+    root = _repository_root()
+    run_store = CrawlRunStore(args.work / "runs")
+    now = datetime.fromisoformat(args.at) if args.at else datetime.now(UTC)
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=UTC)
+    rows = []
+    for key in _iter_machine_dataset_keys(root):
+        metadata = SourceConfig.from_path(root / "datasets" / key / "metadata.yml")
+        if not metadata.enabled or not metadata.base_url:
+            rows.append({"dataset": key, "due": False, "reason": "disabled or no confirmed endpoint"})
+            continue
+        decision = _decision(metadata, run_store, now)
+        rows.append(
+            {
+                "dataset": key,
+                "website": host_of(metadata.base_url),
+                "due": decision.due,
+                "reason": decision.reason,
+                "priority": metadata.priority,
+            }
+        )
+    print(json.dumps({"ghana_time": now.astimezone(UTC).strftime("%Y-%m-%d %H:%M"), "sources": rows},
+                     indent=2))
+    return 0
+
+
+def _traffic_status(args: argparse.Namespace) -> int:
+    """Per website: paused until, why, consecutive failures, last status, robots.txt state."""
+    gate = HostGate(args.work / "hosts")
+    print(json.dumps({"user_agent": gate.user_agent, "websites": gate.status()}, indent=2))
+    return 0
+
+
+def _survey(args: argparse.Namespace) -> int:
+    """Check every lead once through the traffic gate (survey.py); resumable."""
+    leads = read_leads(args.leads)
+    if args.limit:
+        leads = leads[: args.limit]
+    survey = Survey(HostGate(args.work / "hosts"), args.out, timeout=args.timeout)
+    try:
+        result = survey.run(leads)
+    except NetworkDown as exc:
+        print(json.dumps({"error": "NetworkDown", "message": str(exc)}), file=sys.stderr)
+        return 3
+    result["table"] = str(args.out / "survey.csv")
+    write_table(survey.results, args.leads, args.out / "survey.csv")
+    print(json.dumps(result, indent=2))
+    return 0
+
+
+def _source_health(args: argparse.Namespace) -> int:
+    """Per-source connector health: one broken source is visible on its own, never masked by
+    -- or capable of hiding -- an unrelated source's success. See docs/connectors.md
+    "Connector isolation".
+    """
+    root = _repository_root()
+    run_store = CrawlRunStore(args.work / "runs")
+    rows = []
+    for key in _iter_machine_dataset_keys(root):
+        metadata = SourceConfig.from_path(root / "datasets" / key / "metadata.yml")
+        last = run_store.most_recent(key)
+        rows.append(
+            {
+                "source_key": key,
+                "enabled": metadata.enabled,
+                "status": "NEVER_RUN" if last is None else ("HEALTHY" if last.healthy else "FAILED"),
+                "last_run_id": last.run_id if last else None,
+                "last_state": last.state if last else None,
+                "last_finished_at": last.finished_at if last else None,
+                "error_code": last.error_code if last else None,
+                "error_message": last.error_message if last else None,
+            }
+        )
+    print(json.dumps(rows, sort_keys=True, indent=2))
+    return 0
 
 
 def _list_runs(args: argparse.Namespace) -> int:
@@ -439,7 +561,7 @@ def _list_runs(args: argparse.Namespace) -> int:
                     "trigger": run.trigger,
                     "started_at": run.started_at,
                     "finished_at": run.finished_at,
-                    "entities_produced": run.entities_produced,
+                    "records_produced": run.records_produced,
                     "diff_summary": run.diff_summary,
                     "release_id": run.release_id,
                     "error_code": run.error_code,
@@ -483,7 +605,7 @@ def _list_releases(args: argparse.Namespace) -> int:
                 "generated_at": manifest["generated_at"],
                 "status": manifest["status"],
                 "datasets": [item["key"] for item in manifest["datasets"]],
-                "entity_count": sum(int(item["entity_count"]) for item in manifest["datasets"]),
+                "record_count": sum(int(item["record_count"]) for item in manifest["datasets"]),
                 "crawler_revision": manifest["crawler_revision"],
                 "path": str(entry),
             }
@@ -493,34 +615,18 @@ def _list_releases(args: argparse.Namespace) -> int:
 
 
 def _compare_releases(args: argparse.Namespace) -> int:
-    old_entities = read_entities(args.old_release)
-    new_entities = read_entities(args.new_release)
-    diff = diff_releases(old_entities, new_entities)
-    summary = diff.as_summary_dict()
+    old_rows = list(read_raw_records(args.old_release))
+    new_rows = list(read_raw_records(args.new_release))
+    delta = diff_raw_records(old_rows, new_rows)
     output: dict[str, object] = {
         "old_release": str(args.old_release),
         "new_release": str(args.new_release),
-        "summary": summary,
+        "summary": delta.as_summary_dict(),
     }
     if args.detail:
-        output["added"] = [
-            {"entity_id": c.entity_id, "schema": c.schema, "caption": c.caption} for c in diff.added
-        ]
-        output["removed"] = [
-            {"entity_id": c.entity_id, "schema": c.schema, "caption": c.caption} for c in diff.removed
-        ]
-        output["modified"] = [
-            {
-                "entity_id": c.entity_id,
-                "schema": c.schema,
-                "caption": c.caption,
-                "property_changes": [
-                    {"property": p.property, "before": list(p.before), "after": list(p.after)}
-                    for p in c.property_changes
-                ],
-            }
-            for c in diff.modified
-        ]
+        output["added"] = [{"record_type": kind, "source_record_id": key} for kind, key in delta.added]
+        output["removed"] = [{"record_type": kind, "source_record_id": key} for kind, key in delta.removed]
+        output["amended"] = [{"record_type": kind, "source_record_id": key} for kind, key in delta.amended]
     print(json.dumps(output, sort_keys=True, indent=2))
     return 0
 
@@ -580,12 +686,25 @@ def build_parser() -> argparse.ArgumentParser:
     pep.add_argument("--schemas", type=Path, default=root / "schemas")
     pep.set_defaults(handler=_build_pep_release)
 
+    review_package = commands.add_parser(
+        "generate-pep-review-package",
+        help="render a deterministic human-review Markdown package from a PEP-shaped dataset's intake file",
+    )
+    review_package.add_argument("dataset", help="dataset key, e.g. gh_article71")
+    review_package.add_argument(
+        "--intake", type=Path, default=None, help="defaults to datasets/<dataset>/intake/current.yml"
+    )
+    review_package.add_argument(
+        "--output", type=Path, default=None, help="write to this path instead of stdout"
+    )
+    review_package.set_defaults(handler=_generate_pep_review_package)
+
     record = commands.add_parser(
         "record-fixture",
         help="capture a live response to disk for local fixture development",
     )
     record.add_argument("dataset", help="dataset key, e.g. un_sc_consolidated")
-    record.add_argument("--url", default=None, help="override metadata.yml's source_endpoint")
+    record.add_argument("--url", default=None, help="override metadata.yml's base_url")
     record.add_argument("--output", type=Path, required=True)
     record.add_argument("--filename", default="capture.bin")
     record.add_argument("--timeout", type=float, default=30.0)
@@ -608,23 +727,72 @@ def build_parser() -> argparse.ArgumentParser:
     live_crawl = commands.add_parser(
         "crawl",
         help=(
-            "orchestrated live crawl: acquire, parse/normalize/validate, diff against the "
-            "dataset's previous release, gate on catastrophic change, and publish -- "
-            "suitable for a systemd timer/cron entry"
+            "orchestrated live crawl: acquire, parse/validate, diff against the dataset's "
+            "previous release, gate on catastrophic change, and publish"
         ),
     )
     live_crawl.add_argument(
         "dataset", nargs="?", default=None, help="dataset key, e.g. un_sc_consolidated (omit with --all)"
     )
     live_crawl.add_argument(
-        "--all", action="store_true", help="crawl every dataset with a configured source_endpoint"
+        "--all", action="store_true", help="crawl every enabled dataset with a configured base_url"
     )
     live_crawl.add_argument("--work", type=Path, required=True)
     live_crawl.add_argument("--output", type=Path, required=True)
     live_crawl.add_argument("--schemas", type=Path, default=root / "schemas")
     live_crawl.add_argument("--timeout", type=float, default=30.0)
     live_crawl.add_argument("--retries", type=int, default=3)
+    live_crawl.add_argument(
+        "--no-traffic-gate",
+        action="store_true",
+        help="skip per-website pacing, robots.txt and back-off (local fixtures only)",
+    )
     live_crawl.set_defaults(handler=_crawl)
+
+    crawl_due = commands.add_parser(
+        "crawl-due",
+        help="crawl every enabled source whose schedule says it is due -- the cron/systemd entry point",
+    )
+    crawl_due.add_argument("--work", type=Path, required=True)
+    crawl_due.add_argument("--output", type=Path, required=True)
+    crawl_due.add_argument("--schemas", type=Path, default=root / "schemas")
+    crawl_due.add_argument("--timeout", type=float, default=30.0)
+    crawl_due.add_argument("--retries", type=int, default=3)
+    crawl_due.add_argument(
+        "--no-traffic-gate",
+        action="store_true",
+        help="skip per-website pacing, robots.txt and back-off (local fixtures only)",
+    )
+    crawl_due.set_defaults(handler=_crawl_due)
+
+    plan = commands.add_parser(
+        "crawl-plan", help="show which sources crawl-due would run now, and why (fetches nothing)"
+    )
+    plan.add_argument("--work", type=Path, required=True)
+    plan.add_argument("--at", default=None, help="ISO time to plan for instead of now")
+    plan.set_defaults(handler=_crawl_plan)
+
+    traffic = commands.add_parser(
+        "traffic-status", help="per website: paused, failures, robots.txt; and our User-Agent"
+    )
+    traffic.add_argument("--work", type=Path, required=True)
+    traffic.set_defaults(handler=_traffic_status)
+
+    survey = commands.add_parser(
+        "survey", help="check each lead in a leads CSV once through the traffic gate (resumable)"
+    )
+    survey.add_argument("--leads", type=Path, required=True, help="CSV: lead_id, url, ...")
+    survey.add_argument("--out", type=Path, required=True, help="private folder for results")
+    survey.add_argument("--work", type=Path, required=True)
+    survey.add_argument("--limit", type=int, default=0, help="survey only the first N leads")
+    survey.add_argument("--timeout", type=float, default=20.0)
+    survey.set_defaults(handler=_survey)
+
+    health = commands.add_parser(
+        "source-health", help="report HEALTHY/FAILED/NEVER_RUN per registered source"
+    )
+    health.add_argument("--work", type=Path, required=True)
+    health.set_defaults(handler=_source_health)
 
     runs = commands.add_parser("list-runs", help="list recorded crawl runs")
     runs.add_argument("--work", type=Path, required=True)
@@ -643,11 +811,11 @@ def build_parser() -> argparse.ArgumentParser:
     releases.set_defaults(handler=_list_releases)
 
     compare = commands.add_parser(
-        "compare-releases", help="deterministic entity-level diff between two release directories"
+        "compare-releases", help="deterministic RawRecord-level diff between two release directories"
     )
     compare.add_argument("old_release", type=Path)
     compare.add_argument("new_release", type=Path)
-    compare.add_argument("--detail", action="store_true", help="include per-entity added/modified/removed rows")
+    compare.add_argument("--detail", action="store_true", help="include per-record added/amended/removed rows")
     compare.set_defaults(handler=_compare_releases)
 
     return parser

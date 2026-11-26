@@ -41,6 +41,14 @@ class FieldRule:
     minimum_coverage: float
     maximum_coverage: float
     safety_critical: bool
+    # None (the default, and every field declared before this existed) means "applies to every
+    # record this source emits" -- unchanged, exact existing behavior. A source whose different
+    # record_kinds publish genuinely disjoint field sets (e.g. gh_parliament's roster cards vs.
+    # its per-member profile pages) can scope a rule's required/coverage/cardinality checks to
+    # only the record_kinds that could ever carry it, instead of measuring coverage against the
+    # whole mixed snapshot. Sources whose record_kinds already share a field (e.g. UN SC
+    # Consolidated's INDIVIDUAL/ENTITY both genuinely publishing FIRST_NAME) need no change.
+    record_kinds: frozenset[str] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -149,6 +157,7 @@ class FieldInventory:
                 raise ValueError(f"{disposition.value} field {field_path} requires a reason")
             cardinality = config.get("cardinality", {})
             coverage = config.get("coverage", {})
+            record_kinds = config.get("record_kinds")
             fields[field_path] = FieldRule(
                 path=field_path,
                 expected_type=str(config.get("expected_type", "string")),
@@ -164,6 +173,7 @@ class FieldInventory:
                 minimum_coverage=float(coverage.get("min", 0.0)),
                 maximum_coverage=float(coverage.get("max", 1.0)),
                 safety_critical=bool(config.get("safety_critical", False)),
+                record_kinds=frozenset(record_kinds) if record_kinds is not None else None,
             )
         return cls(version=str(raw["version"]), fields=fields)
 
@@ -174,6 +184,7 @@ class FieldInventory:
         previous: FieldCoverage | None = None,
     ) -> FieldCoverage:
         per_record = [_flatten(record.parsed) for record in records]
+        record_kinds = [record.record_kind for record in records]
         observed_paths = {path for paths in per_record for path in paths}
         findings: list[FieldFinding] = []
         for unknown in sorted(observed_paths - self.fields.keys()):
@@ -189,12 +200,24 @@ class FieldInventory:
         report: dict[str, dict[str, Any]] = {}
         total = len(records)
         for path, rule in sorted(self.fields.items()):
-            present = sum(path in paths for paths in per_record)
-            coverage = present / total if total else 0.0
-            values = [value for paths in per_record for value in paths.get(path, [])]
+            # A rule scoped to specific record_kinds is measured only against the records that
+            # could ever carry it -- see FieldRule.record_kinds. An unscoped rule (record_kinds
+            # is None, every rule declared before this existed) measures against every record,
+            # identical to this function's original behavior.
+            scoped_indices = (
+                range(len(records))
+                if rule.record_kinds is None
+                else [i for i, kind in enumerate(record_kinds) if kind in rule.record_kinds]
+            )
+            scoped_total = len(scoped_indices) if rule.record_kinds is not None else total
+            present = sum(path in per_record[i] for i in scoped_indices)
+            coverage = present / scoped_total if scoped_total else 0.0
+            values = [value for i in scoped_indices for value in per_record[i].get(path, [])]
             types = Counter(_value_type(value) for value in values)
-            enum_values = sorted({value for value in values if isinstance(value, (str, int, bool))}, key=str)
-            cardinalities = [len(paths.get(path, [])) for paths in per_record]
+            enum_values = sorted(
+                {value for value in values if isinstance(value, str | int | bool)}, key=str
+            )
+            cardinalities = [len(per_record[i].get(path, [])) for i in scoped_indices]
             report[path] = {
                 "present_records": present,
                 "coverage": coverage,
@@ -204,8 +227,18 @@ class FieldInventory:
                 "maximum_cardinality": max(cardinalities, default=0),
                 "disposition": rule.disposition.value,
             }
+            if not scoped_indices:
+                # No record of this rule's record_kinds exists in this snapshot at all --
+                # e.g. a gh_parliament run before any release existed to source enrichment
+                # targets from, or one where every portrait happened to fail validation. There
+                # is no data to be non-compliant with, so this rule contributes no findings
+                # this run rather than reporting a spurious 0.0-coverage violation. This is
+                # also what keeps a mass, non-safety-relevant portrait-validation failure from
+                # ever quarantining an otherwise-valid roster release (AGENTS.md's media rule:
+                # a failed portrait must never fail the surrounding person record).
+                continue
             severity = FindingSeverity.QUARANTINE if rule.safety_critical else FindingSeverity.WARNING
-            if rule.required and present < total:
+            if rule.required and present < scoped_total:
                 findings.append(FieldFinding("required_missing", path, severity, f"required field disappeared: {path}"))
             previous_path = previous.paths.get(path) if previous is not None else None
             if (

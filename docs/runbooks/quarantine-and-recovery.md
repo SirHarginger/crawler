@@ -10,7 +10,7 @@ Quarantine on unknown paths or enumeration values, conflicting native keys, safe
 2. Preserve the exact Layer 0 artifacts, response envelope, snapshot manifest, parser version, and validation findings. Do not edit captured bytes.
 3. Classify the failure as acquisition truncation, publisher format change, semantic change, parser defect, mapping defect, or storage integrity incident.
 4. Compare artifact and source-record hashes with the previous successful observation. Do not compare or merge by names.
-5. For format or semantic change, confirm publisher meaning, update the appropriate versioned parser/inventory/interpreter/mapping, and add a synthetic regression fixture.
+5. For format or semantic change, confirm publisher meaning, update the appropriate versioned parser/field inventory, and add a synthetic regression fixture.
 6. For incomplete acquisition, retry idempotently into a new assembly and record the correct completeness evidence. Never force the old snapshot to complete.
 7. For integrity or checksum failure, isolate the bundle and rebuild from verified retained inputs into a new release path.
 8. Run the complete test, lint, type, public-boundary, fixture build, and release-validation commands from the README.

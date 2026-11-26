@@ -1,0 +1,655 @@
+version: gh-wikidata-offices-fields-v1
+fields:
+  $.statement_id:
+    expected_type: string
+    cardinality:
+      min: 1
+      max: 1
+    required: true
+    disposition: retained
+    reason: Wikidata statement GUID; the stable key of one office-holding claim, so a re-run updates the
+      same holding.
+    coverage:
+      min: 1
+      max: 1
+    safety_critical: true
+    record_kinds: &id001
+    - office_holding
+    - leadership_role
+  $.person_qid:
+    expected_type: string
+    cardinality:
+      min: 1
+      max: 1
+    required: true
+    disposition: retained
+    reason: Wikidata item id of the person -- the source-native identity key the engine resolves on.
+    coverage:
+      min: 1
+      max: 1
+    safety_critical: true
+    record_kinds:
+    - office_holding
+    - leadership_role
+    - person
+  $.position_qid:
+    expected_type: string
+    cardinality:
+      min: 1
+      max: 1
+    required: true
+    disposition: retained
+    reason: Wikidata item id of the office held (P39 value).
+    coverage:
+      min: 1
+      max: 1
+    safety_critical: true
+    record_kinds: &id002
+    - office_holding
+  $.scope:
+    expected_type: string
+    cardinality:
+      min: 1
+      max: 1
+    required: true
+    disposition: retained
+    reason: Which discovery rule found the statement.
+    coverage:
+      min: 1
+      max: 1
+    safety_critical: false
+    record_kinds: *id001
+    known_values:
+    - ghana_position
+    - ghanaian_citizen
+    - organization_leadership
+  $.start:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 1
+    required: false
+    disposition: retained
+    reason: Published start date at its own precision (YYYY, YYYY-MM or YYYY-MM-DD); never padded.
+    coverage:
+      min: 0.0
+      max: 1.0
+    safety_critical: false
+    record_kinds: *id001
+  $.start_precision:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 1
+    required: false
+    disposition: retained
+    reason: Precision of the published date.
+    coverage:
+      min: 0.0
+      max: 1.0
+    safety_critical: false
+    record_kinds: *id001
+    known_values:
+    - exact
+    - month
+    - year
+  $.end:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 1
+    required: false
+    disposition: retained
+    reason: Published end date at its own precision (YYYY, YYYY-MM or YYYY-MM-DD); never padded.
+    coverage:
+      min: 0.0
+      max: 1.0
+    safety_critical: false
+    record_kinds: *id001
+  $.end_precision:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 1
+    required: false
+    disposition: retained
+    reason: Precision of the published date.
+    coverage:
+      min: 0.0
+      max: 1.0
+    safety_critical: false
+    record_kinds: *id001
+    known_values:
+    - exact
+    - month
+    - year
+  $.organization_qid:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 1
+    required: false
+    disposition: retained
+    reason: Organization the statement names (P2389/P642/P108 qualifier, or the organization whose leadership
+      it is).
+    coverage:
+      min: 0.0
+      max: 1.0
+    safety_critical: false
+    record_kinds: *id001
+  $.replaces_qid:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 1
+    required: false
+    disposition: retained
+    reason: Predecessor in the office (P1365), as published.
+    coverage:
+      min: 0.0
+      max: 1.0
+    safety_critical: false
+    record_kinds: *id002
+  $.replaced_by_qid:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 1
+    required: false
+    disposition: retained
+    reason: Successor in the office (P1366), as published.
+    coverage:
+      min: 0.0
+      max: 1.0
+    safety_critical: false
+    record_kinds: *id002
+  $.electoral_district:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 1
+    required: false
+    disposition: retained
+    reason: Constituency label (P768) for parliamentary seats.
+    coverage:
+      min: 0.0
+      max: 1.0
+    safety_critical: false
+    record_kinds: *id002
+  $.parliamentary_term:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 1
+    required: false
+    disposition: retained
+    reason: Parliamentary term label (P2937).
+    coverage:
+      min: 0.0
+      max: 1.0
+    safety_critical: false
+    record_kinds: *id002
+  $.parliamentary_group:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 1
+    required: false
+    disposition: retained
+    reason: Parliamentary group / party label (P4100).
+    coverage:
+      min: 0.0
+      max: 1.0
+    safety_critical: false
+    record_kinds: *id002
+  $.role:
+    expected_type: string
+    cardinality:
+      min: 1
+      max: 1
+    required: true
+    disposition: retained
+    reason: Leadership property the organization records.
+    coverage:
+      min: 1
+      max: 1
+    safety_critical: false
+    record_kinds:
+    - leadership_role
+    known_values:
+    - chief_executive
+    - chairperson
+    - board_member
+    - director
+  $.name:
+    expected_type: string
+    cardinality:
+      min: 1
+      max: 1
+    required: true
+    disposition: retained
+    reason: English label as published.
+    coverage:
+      min: 1
+      max: 1
+    safety_critical: true
+    record_kinds:
+    - person
+    - entity
+  $.description:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 1
+    required: false
+    disposition: retained
+    reason: English description as published (distinguishes namesakes).
+    coverage:
+      min: 0.0
+      max: 1.0
+    safety_critical: false
+    record_kinds:
+    - person
+    - entity
+  $.aliases:
+    expected_type: array
+    cardinality:
+      min: 0
+      max: 1
+    required: false
+    disposition: retained
+    reason: English aliases as published.
+    coverage:
+      min: 0.0
+      max: 1.0
+    safety_critical: false
+    record_kinds: &id003
+    - person
+  $.aliases[]:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: null
+    required: false
+    disposition: retained
+    reason: One English alias.
+    coverage:
+      min: 0.0
+      max: 1.0
+    safety_critical: false
+    record_kinds: *id003
+  $.birth_date:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 1
+    required: false
+    disposition: retained
+    reason: Date of birth at its published precision.
+    coverage:
+      min: 0.0
+      max: 1.0
+    safety_critical: false
+    record_kinds: *id003
+  $.birth_date_precision:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 1
+    required: false
+    disposition: retained
+    reason: Precision of the birth date.
+    coverage:
+      min: 0.0
+      max: 1.0
+    safety_critical: false
+    record_kinds: *id003
+    known_values:
+    - exact
+    - month
+    - year
+  $.death_date:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 1
+    required: false
+    disposition: retained
+    reason: Date of death (YYYY-MM-DD as published).
+    coverage:
+      min: 0.0
+      max: 1.0
+    safety_critical: false
+    record_kinds: *id003
+  $.gender:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 1
+    required: false
+    disposition: retained
+    reason: Gender label as published.
+    coverage:
+      min: 0.0
+      max: 1.0
+    safety_critical: false
+    record_kinds: *id003
+  $.citizenship:
+    expected_type: array
+    cardinality:
+      min: 0
+      max: 1
+    required: false
+    disposition: retained
+    reason: Country of citizenship labels.
+    coverage:
+      min: 0.0
+      max: 1.0
+    safety_critical: false
+    record_kinds: *id003
+  $.citizenship[]:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: null
+    required: false
+    disposition: retained
+    reason: One citizenship label.
+    coverage:
+      min: 0.0
+      max: 1.0
+    safety_critical: false
+    record_kinds: *id003
+  $.image_file:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 1
+    required: false
+    disposition: retained
+    reason: Commons file the person's Wikidata item names as its image (P18).
+    coverage:
+      min: 0.0
+      max: 1.0
+    safety_critical: false
+    record_kinds: *id003
+  $.entity_qid:
+    expected_type: string
+    cardinality:
+      min: 1
+      max: 1
+    required: true
+    disposition: retained
+    reason: Wikidata item id of the office or organization.
+    coverage:
+      min: 1
+      max: 1
+    safety_critical: true
+    record_kinds: &id004
+    - entity
+  $.kinds:
+    expected_type: array
+    cardinality:
+      min: 0
+      max: 1
+    required: false
+    disposition: retained
+    reason: Instance-of / subclass-of labels (classify an office or institution).
+    coverage:
+      min: 0.0
+      max: 1.0
+    safety_critical: false
+    record_kinds: *id004
+  $.kinds[]:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: null
+    required: false
+    disposition: retained
+    reason: One type label.
+    coverage:
+      min: 0.0
+      max: 1.0
+    safety_critical: false
+    record_kinds: *id004
+  $.country_code:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 1
+    required: false
+    disposition: retained
+    reason: ISO 3166 alpha-2 of the entity's country.
+    coverage:
+      min: 0.0
+      max: 1.0
+    safety_critical: false
+    record_kinds: *id004
+  $.directs_qid:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 1
+    required: false
+    disposition: retained
+    reason: Organization an office directs (P2389).
+    coverage:
+      min: 0.0
+      max: 1.0
+    safety_critical: false
+    record_kinds: *id004
+  $.parent_qid:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 1
+    required: false
+    disposition: retained
+    reason: Parent organization / part of (P749/P361).
+    coverage:
+      min: 0.0
+      max: 1.0
+    safety_critical: false
+    record_kinds: *id004
+  $.logo_file:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 1
+    required: false
+    disposition: retained
+    reason: Commons logo file (P154).
+    coverage:
+      min: 0.0
+      max: 1.0
+    safety_critical: false
+    record_kinds: *id004
+  $.website:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 1
+    required: false
+    disposition: retained
+    reason: Official website (P856).
+    coverage:
+      min: 0.0
+      max: 1.0
+    safety_critical: false
+    record_kinds: *id004
+  $.inception:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 1
+    required: false
+    disposition: retained
+    reason: Inception year.
+    coverage:
+      min: 0.0
+      max: 1.0
+    safety_critical: false
+    record_kinds: *id004
+  $.dissolved:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 1
+    required: false
+    disposition: retained
+    reason: Dissolution year.
+    coverage:
+      min: 0.0
+      max: 1.0
+    safety_critical: false
+    record_kinds: *id004
+  $.subject_qid:
+    expected_type: string
+    cardinality:
+      min: 1
+      max: 1
+    required: true
+    disposition: retained
+    reason: Wikidata item id of the person the statement is about -- the engine resolves on it.
+    coverage:
+      min: 1
+      max: 1
+    safety_critical: true
+    record_kinds:
+    - relation
+  $.relation:
+    expected_type: string
+    cardinality:
+      min: 1
+      max: 1
+    required: true
+    disposition: retained
+    reason: The Wikidata property the statement uses, as a plain word (father, employer, honorific, ...).
+    coverage:
+      min: 1
+      max: 1
+    safety_critical: true
+    record_kinds:
+    - relation
+    known_values:
+    - father
+    - mother
+    - spouse
+    - child
+    - sibling
+    - relative
+    - employer
+    - owner_of
+    - honorific
+    - noble_title
+  $.target_qid:
+    expected_type: string
+    cardinality:
+      min: 1
+      max: 1
+    required: true
+    disposition: retained
+    reason: Wikidata item id of the other party (a person, an organization or a title) -- never matched by name.
+    coverage:
+      min: 1
+      max: 1
+    safety_critical: true
+    record_kinds:
+    - relation
+  $.target_name:
+    expected_type: string
+    cardinality:
+      min: 1
+      max: 1
+    required: true
+    disposition: retained
+    reason: English label of the other party as published.
+    coverage:
+      min: 1
+      max: 1
+    safety_critical: true
+    record_kinds:
+    - relation
+  $.target_kind:
+    expected_type: string
+    cardinality:
+      min: 1
+      max: 1
+    required: true
+    disposition: retained
+    reason: What the other party is, by the query rule that found it.
+    coverage:
+      min: 1
+      max: 1
+    safety_critical: true
+    record_kinds:
+    - relation
+    known_values:
+    - person
+    - organization
+    - title
+  $.since:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 1
+    required: false
+    disposition: retained
+    reason: Published start date of the statement at its own precision; never padded.
+    coverage:
+      min: 0.0
+      max: 1.0
+    safety_critical: false
+    record_kinds:
+    - relation
+  $.since_precision:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 1
+    required: false
+    disposition: retained
+    reason: Precision of `since` -- year, month or exact.
+    coverage:
+      min: 0.0
+      max: 1.0
+    safety_critical: false
+    record_kinds:
+    - relation
+    known_values:
+    - exact
+    - month
+    - year
+  $.until:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 1
+    required: false
+    disposition: retained
+    reason: Published end date of the statement at its own precision; never padded.
+    coverage:
+      min: 0.0
+      max: 1.0
+    safety_critical: false
+    record_kinds:
+    - relation
+  $.until_precision:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 1
+    required: false
+    disposition: retained
+    reason: Precision of `until` -- year, month or exact.
+    coverage:
+      min: 0.0
+      max: 1.0
+    safety_critical: false
+    record_kinds:
+    - relation
+    known_values:
+    - exact
+    - month
+    - year

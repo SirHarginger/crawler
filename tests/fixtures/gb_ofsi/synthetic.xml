@@ -1,40 +1,170 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<!-- Entirely synthetic fixture. No real sanctioned individual, entity, or
-     identifier appears here; every value below is fabricated for testing. -->
-<ConsolidatedList>
-  <FinancialSanctionsTarget>
-    <UniqueID>SYN-9001</UniqueID>
-    <Name1>Synthetic</Name1>
-    <Name6>Testperson</Name6>
-    <Gender>Male</Gender>
-    <DateOfBirth>1975-04-12</DateOfBirth>
-    <TownOfBirth>Synthetic City</TownOfBirth>
-    <CountryOfBirth>Synthetica</CountryOfBirth>
-    <Position>Synthetic Official</Position>
-    <RegimeName>Synthetic Regime</RegimeName>
-    <ListingDate>2024-01-01</ListingDate>
-    <GroupTypeDescription>Individual</GroupTypeDescription>
-    <Alias>
-      <Name1>Synth</Name1>
-      <Name6>Alias</Name6>
-    </Alias>
-    <Address>
-      <AddressLine1>1 Synthetic Way</AddressLine1>
-      <AddressLine2>Synthetic District</AddressLine2>
-      <PostCode>00000</PostCode>
-      <Country>Synthetica</Country>
-    </Address>
-    <Nationality>Synthetica</Nationality>
-  </FinancialSanctionsTarget>
-  <FinancialSanctionsTarget>
-    <UniqueID>SYN-9002</UniqueID>
-    <Name1>Synthetic Holdings Ltd</Name1>
-    <RegimeName>Synthetic Regime</RegimeName>
-    <ListingDate>2024-01-01</ListingDate>
-    <GroupTypeDescription>Entity</GroupTypeDescription>
-    <Address>
-      <AddressLine1>2 Synthetic Way</AddressLine1>
-      <Country>Synthetica</Country>
-    </Address>
-  </FinancialSanctionsTarget>
-</ConsolidatedList>
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Entirely synthetic fixture, modeled on the real live UK Sanctions List schema (fetched and
+     inspected 2026-08-28). No real sanctioned individual, entity, or ship appears here; every
+     value below is fabricated for testing. -->
+<Designations xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <DateGenerated>28/08/2026</DateGenerated>
+  <Designation>
+    <LastUpdated>01/03/2024</LastUpdated>
+    <DateDesignated>01/01/2020</DateDesignated>
+    <UniqueID>SYN0001</UniqueID>
+    <OFSIGroupID>90001</OFSIGroupID>
+    <UNReferenceNumber>SYN.001</UNReferenceNumber>
+    <Names>
+      <Name>
+        <Name1>Synthetic</Name1>
+        <Name6>Testperson</Name6>
+        <NameType>Primary Name</NameType>
+      </Name>
+      <Name>
+        <Name6>Synth Alias</Name6>
+        <NameType>Alias</NameType>
+      </Name>
+    </Names>
+    <NonLatinNames>
+      <NonLatinName>
+        <NameNonLatinScript>СИНТЕТИЧЕСКИЙ</NameNonLatinScript>
+        <NonLatinScriptType>Cyrillic</NonLatinScriptType>
+        <NonLatinScriptLanguage>Synthetic</NonLatinScriptLanguage>
+      </NonLatinName>
+    </NonLatinNames>
+    <Titles>
+      <Title>Mr</Title>
+    </Titles>
+    <RegimeName>The Synthetic (Sanctions) (Testing) Regulations 2024</RegimeName>
+    <IndividualEntityShip>Individual</IndividualEntityShip>
+    <DesignationSource>UK</DesignationSource>
+    <SanctionsImposed>Asset freeze|Travel Ban</SanctionsImposed>
+    <SanctionsImposedIndicators>
+      <AssetFreeze>true</AssetFreeze>
+      <ArmsEmbargo>false</ArmsEmbargo>
+      <TravelBan>true</TravelBan>
+    </SanctionsImposedIndicators>
+    <OtherInformation>Synthetic fixture record for regression testing only.</OtherInformation>
+    <UKStatementofReasons>Synthetic statement of reasons.</UKStatementofReasons>
+    <Addresses>
+      <Address>
+        <AddressLine1>1 Synthetic Way</AddressLine1>
+        <AddressLine6>Synthetic City</AddressLine6>
+        <AddressPostalCode>SY0 0SY</AddressPostalCode>
+        <AddressCountry>Synthetica</AddressCountry>
+      </Address>
+    </Addresses>
+    <PhoneNumbers>
+      <PhoneNumber>+000 000 0000</PhoneNumber>
+    </PhoneNumbers>
+    <IndividualDetails>
+      <Individual>
+        <DOBs>
+          <DOB>1975</DOB>
+          <DOB>1976</DOB>
+        </DOBs>
+        <Genders>
+          <Gender>Male</Gender>
+        </Genders>
+        <Nationalities>
+          <Nationality>Synthetica</Nationality>
+        </Nationalities>
+        <Positions>
+          <Position>Synthetic Minister of Testing</Position>
+        </Positions>
+        <NationalIdentifierDetails>
+          <NationalIdentifier>
+            <NationalIdentifierNumber>SYN-NID-0001</NationalIdentifierNumber>
+            <NationalIdentifierAdditionalInformation>Synthetic national ID</NationalIdentifierAdditionalInformation>
+          </NationalIdentifier>
+        </NationalIdentifierDetails>
+        <PassportDetails>
+          <Passport>
+            <PassportNumber>SYN0000001</PassportNumber>
+            <PassportAdditionalInformation>Synthetica passport number SYN0000001</PassportAdditionalInformation>
+          </Passport>
+        </PassportDetails>
+        <BirthDetails>
+          <Location>
+            <TownOfBirth>Synthetic Town</TownOfBirth>
+            <CountryOfBirth>Synthetica</CountryOfBirth>
+          </Location>
+        </BirthDetails>
+      </Individual>
+    </IndividualDetails>
+  </Designation>
+  <Designation>
+    <LastUpdated>02/03/2024</LastUpdated>
+    <DateDesignated>02/01/2020</DateDesignated>
+    <UniqueID>SYN0002</UniqueID>
+    <Names>
+      <Name>
+        <Name6>Synthetic Holdings Ltd</Name6>
+        <NameType>Primary name</NameType>
+      </Name>
+      <Name>
+        <Name6>Synthetic Holdings Prior Name Ltd</Name6>
+        <NameType>Primary name variation</NameType>
+      </Name>
+    </Names>
+    <RegimeName>The Synthetic (Sanctions) (Testing) Regulations 2024</RegimeName>
+    <IndividualEntityShip>Entity</IndividualEntityShip>
+    <DesignationSource>UK</DesignationSource>
+    <SanctionsImposed>Asset freeze</SanctionsImposed>
+    <SanctionsImposedIndicators>
+      <AssetFreeze>true</AssetFreeze>
+      <ArmsEmbargo>false</ArmsEmbargo>
+    </SanctionsImposedIndicators>
+    <Addresses>
+      <Address>
+        <AddressLine1>2 Synthetic Business Park</AddressLine1>
+        <AddressLine6>Synthetic Town</AddressLine6>
+        <AddressCountry>Synthetica</AddressCountry>
+      </Address>
+    </Addresses>
+    <EntityDetails>
+      <Entity>
+        <TypeOfEntities>
+          <TypeOfEntity>Synthetic holding company</TypeOfEntity>
+        </TypeOfEntities>
+        <BusinessRegistrationNumbers>
+          <BusinessRegistrationNumber>SYN-REG-0002</BusinessRegistrationNumber>
+        </BusinessRegistrationNumbers>
+      </Entity>
+    </EntityDetails>
+  </Designation>
+  <Designation>
+    <LastUpdated>03/03/2024</LastUpdated>
+    <DateDesignated>03/01/2020</DateDesignated>
+    <UniqueID>SYN0003</UniqueID>
+    <Names>
+      <Name>
+        <Name6>SYNTHETIC VESSEL ONE</Name6>
+        <NameType>Primary Name</NameType>
+      </Name>
+    </Names>
+    <RegimeName>The Synthetic (Sanctions) (Testing) Regulations 2024</RegimeName>
+    <IndividualEntityShip>Ship</IndividualEntityShip>
+    <DesignationSource>UN</DesignationSource>
+    <SanctionsImposed>Prohibition of port entry</SanctionsImposed>
+    <SanctionsImposedIndicators>
+      <AssetFreeze>false</AssetFreeze>
+      <ProhibitionOfPortEntry>true</ProhibitionOfPortEntry>
+    </SanctionsImposedIndicators>
+    <ShipDetails>
+      <Ship>
+        <IMONumbers>
+          <IMONumber>IMO0000001</IMONumber>
+        </IMONumbers>
+        <CurrentOwnerOperators>
+          <CurrentOwnerOperator>Synthetic Shipping Co.</CurrentOwnerOperator>
+        </CurrentOwnerOperators>
+        <CurrentBelievedFlagOfShips>
+          <CurrentBelievedFlagOfShip>Synthetica</CurrentBelievedFlagOfShip>
+        </CurrentBelievedFlagOfShips>
+        <TypeOfShipDetails>
+          <TypeOfShip>Bulk Carrier</TypeOfShip>
+        </TypeOfShipDetails>
+        <TonnageOfShipDetails>
+          <TonnageOfShip>1000</TonnageOfShip>
+        </TonnageOfShipDetails>
+      </Ship>
+    </ShipDetails>
+  </Designation>
+</Designations>

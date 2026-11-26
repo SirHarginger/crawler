@@ -1,4 +1,4 @@
-"""Versioned parser, interpretation, and projection for EU FSF-shaped XML fixtures.
+"""Versioned parser and projection for EU FSF-shaped XML fixtures.
 
 The EU Financial Sanctions Files schema carries most per-record detail as XML
 *attributes* on repeated elements (``nameAlias``, ``address``, ``citizenship``,
@@ -15,12 +15,10 @@ from pathlib import Path
 from typing import Any
 from xml.etree import ElementTree
 
-from screening_crawler.datasets import DatasetMetadata
-from screening_crawler.domain import DomainObject
+from screening_crawler.connectors import SourceConfig
 from screening_crawler.errors import QuarantineRequired
 from screening_crawler.field_inventory import FieldInventory
 from screening_crawler.model import Snapshot, SourceRecord
-from screening_crawler.projection import PropertyInput
 from screening_crawler.source import ParsedRecord
 from screening_crawler.storage import BlobStore
 
@@ -113,96 +111,18 @@ class EuFsfXmlParserV1:
         return native
 
 
-class EuFsfProjectionProfileV1:
-    source_key = "eu_fsf"
-    mapping_version = "eu-fsf-ftm-v1"
+class EuFsfConnector:
+    """FollowTheMoney projection used to live here as ``EuFsfProjectionProfileV1``; it moved to
+    screening-engine's sanctions normalizers -- see docs/decisions/crawler-engine-boundary.md.
+    A normalizer for this dataset has not been ported yet (known limitation); this connector's
+    RawRecords are correct and complete regardless, since the native payload was never lossy.
+    """
 
-    def schema_for(self, record: SourceRecord) -> str:
-        return {"P": "Person", "E": "Organization"}[record.record_kind]
-
-    def properties_for(self, record: SourceRecord) -> list[PropertyInput]:
-        native = record.parsed
-        output: list[PropertyInput] = []
-        names = native.get("nameAlias", [])
-        for index, alias in enumerate(names):
-            source_path = f"$.nameAlias[{index}]"
-            whole_name = alias.get("wholeName")
-            if whole_name:
-                output.append(PropertyInput("alias", whole_name, f"{source_path}.wholeName"))
-                if index == 0:
-                    output.append(PropertyInput("name", whole_name, f"{source_path}.wholeName"))
-                continue
-            parts = [alias[field] for field in ("firstName", "lastName") if alias.get(field)]
-            if not parts:
-                continue
-            joined = " ".join(parts)
-            derived = PropertyInput(
-                "alias",
-                joined,
-                f"{source_path}.firstName|{source_path}.lastName",
-                "derived",
-                "join_publisher_name_parts",
-                "1",
-                "\x1f".join(parts),
-            )
-            output.append(derived)
-            if index == 0:
-                output.append(
-                    PropertyInput(
-                        "name",
-                        joined,
-                        f"{source_path}.firstName|{source_path}.lastName",
-                        "derived",
-                        "join_publisher_name_parts",
-                        "1",
-                        "\x1f".join(parts),
-                    )
-                )
-        for index, address in enumerate(native.get("address", [])):
-            if value := address.get("city"):
-                output.append(PropertyInput("address", value, f"$.address[{index}].city"))
-            if value := address.get("country"):
-                output.append(PropertyInput("country", value, f"$.address[{index}].country"))
-        for index, item in enumerate(native.get("birthdate", [])):
-            if value := item.get("birthdate"):
-                output.append(PropertyInput("birthDate", value, f"$.birthdate[{index}].birthdate"))
-        for index, item in enumerate(native.get("citizenship", [])):
-            if value := item.get("countryIso2Code") or item.get("countryDescription"):
-                output.append(PropertyInput("nationality", value, f"$.citizenship[{index}]"))
-        return output
-
-
-class EuFsfDomainInterpreterV1:
-    version = "eu-fsf-domain-v1"
-    justification = (
-        "The EU FSF separates the sanctioned party from its regulation/legal-instrument "
-        "membership, which FollowTheMoney flattens."
-    )
-
-    def interpret(self, records: list[SourceRecord]) -> list[DomainObject]:
-        return [
-            DomainObject.create(
-                source_key=record.source_key,
-                kind="EuRegulationMembership",
-                source_record_ids=(record.id,),
-                data={
-                    "euReferenceNumber": record.parsed.get("euReferenceNumber"),
-                    "regulations": record.parsed.get("regulation", []),
-                },
-                interpretation_version=self.version,
-            )
-            for record in records
-        ]
-
-
-class EuFsfDatasetAdapter:
     def __init__(self) -> None:
-        self.metadata = DatasetMetadata.from_path(ROOT / "metadata.yml")
+        self.metadata = SourceConfig.from_path(ROOT / "metadata.yml")
         self.metadata.validate()
         self.parser = EuFsfXmlParserV1()
         self.inventory = FieldInventory.from_path(ROOT / "fields.yml")
-        self.projection_profile = EuFsfProjectionProfileV1()
-        self.domain_interpreter = EuFsfDomainInterpreterV1()
 
     def validate_source(
         self, snapshot: Snapshot, records: list[SourceRecord], store: BlobStore
@@ -214,4 +134,4 @@ class EuFsfDatasetAdapter:
         return findings
 
 
-adapter = EuFsfDatasetAdapter()
+connector = EuFsfConnector()

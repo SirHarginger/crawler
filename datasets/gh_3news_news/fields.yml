@@ -1,0 +1,155 @@
+version: gh-3news-news-fields-v1
+# Every path here is exactly what this connector emits from 3News's RSS feed + article pages
+# (feed <item> metadata, the page's <link rel=canonical> / article:published_time /
+# article:modified_time / JSON-LD NewsArticle node, and the article body from the Next.js RSC
+# stream). No field is padded with a null the source does not provide. Two record kinds:
+#
+#   NewsArticleRef -- a feed link only: {canonical_url, headline, discovery_rank}. Emitted on
+#     the bootstrap run (feed only, no bodies) and for any feed item whose body this run did
+#     not fetch. The screening engine ignores this record_type entirely.
+#   NewsArticle -- the full article: the shared media NewsArticle payload the engine's
+#     ingest_news_release consumes, identical in shape to gh-gna-news-fields-v1's, including
+#     `modified_at` (3News exposes a real article:modified_time, like GNA and Citi).
+fields:
+  $.canonical_url:
+    expected_type: string
+    cardinality: {min: 1, max: 1}
+    required: true
+    disposition: retained
+    reason: >-
+      The article's identity key for this connector (publisher_native_key) and the basis for
+      cross-run duplicate/change detection. Taken from the page's own <link rel="canonical">
+      (3News uses the /<section>/<slug> form with no trailing slash and no .html); only
+      scheme/host lowercased (www.3news.com -> 3news.com), query/fragment dropped.
+    coverage: {min: 1.0, max: 1.0}
+    safety_critical: true
+  $.headline:
+    expected_type: string
+    cardinality: {min: 1, max: 1}
+    required: true
+    disposition: retained
+    reason: >-
+      Publisher-stated article title, verbatim. For a NewsArticleRef it is the feed <title>;
+      for a NewsArticle it is the feed <title> (falling back to the JSON-LD `headline`).
+    coverage: {min: 1.0, max: 1.0}
+  $.discovery_rank:
+    expected_type: integer
+    cardinality: {min: 1, max: 1}
+    required: true
+    disposition: retained
+    reason: >-
+      This record's 0-based position in the RSS feed at fetch time (0 = newest). Retained so
+      the next run can read it off the published release and fetch the newest article pages
+      first, without a live pre-fetch. Provenance/scheduling metadata only -- the engine
+      ignores it.
+    coverage: {min: 1.0, max: 1.0}
+  $.discovered_url:
+    expected_type: string
+    cardinality: {min: 1, max: 1}
+    required: true
+    disposition: retained
+    reason: The URL this connector actually requested for the article page, retained for provenance.
+    coverage: {min: 1.0, max: 1.0}
+    record_kinds: [NewsArticle]
+  $.source_native_id:
+    expected_type: string
+    cardinality: {min: 1, max: 1}
+    required: true
+    disposition: retained
+    reason: >-
+      3News exposes no numeric post id (it is a Next.js front end, not WordPress); the
+      canonical URL is the stable publisher-native identifier and is retained here for
+      provenance parity with the other media sources.
+    coverage: {min: 1.0, max: 1.0}
+    record_kinds: [NewsArticle]
+  $.published_at:
+    expected_type: string
+    cardinality: {min: 1, max: 1}
+    required: true
+    disposition: retained
+    reason: >-
+      The page's <meta property="article:published_time"> (ISO 8601, falling back to the feed
+      <pubDate> then the JSON-LD `datePublished`), parsed to UTC ISO 8601; never invented when
+      the page omits it (such a page is skipped, not defaulted).
+    coverage: {min: 1.0, max: 1.0}
+    record_kinds: [NewsArticle]
+  $.modified_at:
+    expected_type: string
+    cardinality: {min: 0, max: 1}
+    required: false
+    disposition: retained
+    reason: >-
+      The page's <meta property="article:modified_time"> (falling back to the JSON-LD
+      `dateModified`), parsed to UTC ISO 8601. 3News publishes a real last-modified time per
+      article; present here as for gh-gna-news / gh-citi-news, absent for gh-myjoyonline /
+      gh-graphic. Retained for provenance -- the engine's version detection keys on the crawler
+      content_hash, not this field.
+    coverage: {min: 0.0, max: 1.0}
+    record_kinds: [NewsArticle]
+  $.article_text:
+    expected_type: string
+    cardinality: {min: 1, max: 1}
+    required: true
+    disposition: retained
+    reason: >-
+      The article body, extracted from the Next.js React Server Components stream (the longest
+      length-prefixed `<ref>:T<hexlen>,<html>` text blob inside `self.__next_f.push(...)`),
+      HTML markup stripped to plain paragraph-joined text -- acquisition-level normalization
+      only, never summarized or rewritten. See docs/media-source-3news.md's "Content
+      normalization".
+    coverage: {min: 1.0, max: 1.0}
+    record_kinds: [NewsArticle]
+  $.language:
+    expected_type: string
+    cardinality: {min: 1, max: 1}
+    required: true
+    disposition: retained
+    reason: >-
+      Constant "en": 3news.com is an English-language site (feed <language>en-us</language>)
+      and the article pages carry no reliable per-article language field.
+    coverage: {min: 1.0, max: 1.0}
+    record_kinds: [NewsArticle]
+  $.authors[]:
+    expected_type: string
+    cardinality: {min: 0, max: 5}
+    required: false
+    disposition: retained
+    reason: >-
+      The byline display name -- the "(Name)" part of the feed <author> ("email (Name)"),
+      falling back to the JSON-LD `author.name`. Generic house bylines ("3News Editorial Team",
+      "Publishing Desk") are dropped rather than stored as a person. Kept as a list without
+      inventing multi-author splitting.
+    coverage: {min: 0.0, max: 1.0}
+    record_kinds: [NewsArticle]
+  $.tags[]:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: >-
+      The feed <category> values verbatim (e.g. "News", "Sports", "Business"). They land in
+      `tags[]` because that is the field the engine's ingest_news_release reads.
+    coverage: {min: 0.0, max: 1.0}
+    record_kinds: [NewsArticle]
+  $.lead_image_url:
+    expected_type: string
+    cardinality: {min: 0, max: 1}
+    required: false
+    disposition: retained
+    reason: >-
+      The feed <enclosure> image URL (on media.3news.com), falling back to the page's
+      <meta property="og:image"> or the JSON-LD `image.url`. Metadata only, by deliberate scope
+      decision (this milestone stops at the crawler's RawRecord contract) -- no image bytes are
+      downloaded.
+    coverage: {min: 0.0, max: 1.0}
+    record_kinds: [NewsArticle]
+  $.image_urls[]:
+    expected_type: string
+    cardinality: {min: 0, max: 10}
+    required: false
+    disposition: retained
+    reason: >-
+      Currently the single lead image URL; kept as a list for shape parity with the other
+      media sources. Metadata only, same scope decision as lead_image_url.
+    coverage: {min: 0.0, max: 1.0}
+    record_kinds: [NewsArticle]

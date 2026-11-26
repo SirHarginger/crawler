@@ -24,11 +24,3 @@ def snapshot_id(source_key: str, manifest_hash: str) -> str:
 
 def source_record_id(source_key: str, snapshot: str, kind: str, native_key: str) -> str:
     return stable_id("source-record", source_key, snapshot, kind, native_key)
-
-
-def entity_id(source_key: str, kind: str, native_key: str) -> str:
-    return f"{source_key}-{stable_id('entity', source_key, kind, native_key)}"
-
-
-def projection_id(entity: str, prop: str, value: str, record: str, path: str) -> str:
-    return stable_id("projection", entity, prop, value, record, path)

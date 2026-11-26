@@ -1,0 +1,165 @@
+# Field inventory for nz_police_terrorist_designations (docs/field-inventory.md). Drafted on
+# 2026-11-06 from a live collection by tools/draft_fields.py (28 rows, 13 paths) and reviewed
+# path by path. Field names are the publisher's column headings: a reworded heading appears
+# as a new path and the run stops for review instead of losing the column.
+version: nz_police_terrorist_designations-fields-v1
+fields:
+  $.Date of designation as a terrorist entity in New Zealand, including and statement of case for designation:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 2
+    required: false
+    disposition: retained
+    reason: 'Kept exactly as published: dates and statement-of-case links, whose column differs by section.
+      Not yet mapped by screening-engine.'
+    coverage:
+      min: 0.0
+      max: 1.0
+  $.Date of designation as a terrorist entity in New Zealand, including and statement of case for designation link:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 2
+    required: false
+    disposition: retained
+    reason: 'Kept exactly as published: dates and statement-of-case links, whose column differs by section.
+      Not yet mapped by screening-engine.'
+    coverage:
+      min: 0.0
+      max: 1.0
+  ? $.Date of designation or renewal as a terrorist entity in New Zealand, including and statement of
+    case for designati and the attached Statement of Case
+  : expected_type: string
+    cardinality:
+      min: 0
+      max: 2
+    required: false
+    disposition: retained
+    reason: 'Kept exactly as published: dates and statement-of-case links, whose column differs by section.
+      Not yet mapped by screening-engine.'
+    coverage:
+      min: 0.0
+      max: 1.0
+  ? $.Date of designation or renewal as a terrorist entity in New Zealand, including and statement of
+    case for designati and the attached Statement of Case link
+  : expected_type: string
+    cardinality:
+      min: 0
+      max: 2
+    required: false
+    disposition: retained
+    reason: 'Kept exactly as published: dates and statement-of-case links, whose column differs by section.
+      Not yet mapped by screening-engine.'
+    coverage:
+      min: 0.0
+      max: 1.0
+  ? $.Date of designation or renewal as a terrorist entity in New Zealand, including and statement of
+    case for designati and the attached Statement of Case link[]
+  : expected_type: string
+    cardinality:
+      min: 0
+      max: 6
+    required: false
+    disposition: retained
+    reason: 'Kept exactly as published: dates and statement-of-case links, whose column differs by section.
+      Not yet mapped by screening-engine.'
+    coverage:
+      min: 0.0
+      max: 1.0
+  $.Date terrorist designation was allowed to expire, including statement of case for expiration:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 2
+    required: false
+    disposition: retained
+    reason: 'Kept exactly as published: dates and statement-of-case links, whose column differs by section.
+      Not yet mapped by screening-engine.'
+    coverage:
+      min: 0.0
+      max: 1.0
+  $.Date terrorist designation was allowed to expire, including statement of case for expiration link:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 2
+    required: false
+    disposition: retained
+    reason: 'Kept exactly as published: dates and statement-of-case links, whose column differs by section.
+      Not yet mapped by screening-engine.'
+    coverage:
+      min: 0.0
+      max: 1.0
+  $.Date terrorist designation was allowed to expire, including statement of case for expiration link[]:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 10
+    required: false
+    disposition: retained
+    reason: 'Kept exactly as published: dates and statement-of-case links, whose column differs by section.
+      Not yet mapped by screening-engine.'
+    coverage:
+      min: 0.0
+      max: 1.0
+  $.Date terrorist designation was renewed in New Zealand, including statement of case for renewal of designation:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 2
+    required: false
+    disposition: retained
+    reason: 'Kept exactly as published: dates and statement-of-case links, whose column differs by section.
+      Not yet mapped by screening-engine.'
+    coverage:
+      min: 0.0
+      max: 1.0
+  $.Date terrorist designation was renewed in New Zealand, including statement of case for renewal of designation link:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 2
+    required: false
+    disposition: retained
+    reason: 'Kept exactly as published: dates and statement-of-case links, whose column differs by section.
+      Not yet mapped by screening-engine.'
+    coverage:
+      min: 0.0
+      max: 1.0
+  $.Date terrorist designation was renewed in New Zealand, including statement of case for renewal of designation link[]:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 10
+    required: false
+    disposition: retained
+    reason: 'Kept exactly as published: dates and statement-of-case links, whose column differs by section.
+      Not yet mapped by screening-engine.'
+    coverage:
+      min: 0.0
+      max: 1.0
+  $.Terrorist entity:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 2
+    required: true
+    disposition: retained
+    reason: Every row names the entity and the section it is listed under (current, revoked or expired);
+      kept exactly as published.
+    coverage:
+      min: 1.0
+      max: 1.0
+  $.table heading:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 2
+    required: true
+    disposition: retained
+    reason: Every row names the entity and the section it is listed under (current, revoked or expired);
+      kept exactly as published.
+    coverage:
+      min: 1.0
+      max: 1.0

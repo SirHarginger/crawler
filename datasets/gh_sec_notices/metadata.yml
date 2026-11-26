@@ -1,0 +1,51 @@
+key: gh_sec_notices
+name: Securities and Exchange Commission Ghana -- notices and releases
+publisher: Securities and Exchange Commission, Ghana
+jurisdiction: gh
+category: regulatory
+authority_tier: AUTHORITATIVE
+official: true
+legal_basis: informational
+distribution_restriction: public
+redistribution_basis: >-
+  The SEC's own public website (https://sec.gov.gh/), WordPress RSS feed; robots.txt read and
+  honoured by the crawler's traffic gate. Terms of use: owner review pending (2026-11-01).
+dataset_scope: >-
+  Everything the SEC publishes to its news feed: public notices (including warnings about
+  unlicensed operators and sanctions on licensees), guidelines and calls for feedback, each with
+  its page text and attached documents.
+connector_type: rss
+schedule: {check_every: 6h, ready_by: "07:00"}
+priority: 120
+enabled: true
+change_detection: content_hash
+freshness_slo_hours: 24
+anomaly_threshold: 0.9
+parser_version: gh-sec-notices-page-index-v1
+base_url: https://sec.gov.gh/feed/
+expected_content_type: application/rss+xml
+
+acquire:
+  collector: page_index
+  index_format: rss
+  item_url_pattern: '^https://sec\.gov\.gh/[a-z0-9][a-z0-9-]*/$'
+  url_rules: {keep_query: false}
+  max_new_items_per_run: 20
+extract:
+  format: html
+  item_kind: OfficialNotice
+  ref_kind: OfficialNoticeRef
+  ref_fields: {url: url, title: title, rank: rank, published: published_at, categories: categories,
+               description: summary}
+  key_field: url
+  valid_from_field: published_at
+  required: [url, title]
+  empty_message: gh_sec_notices produced no notice links from a fetched feed
+  fields:
+    url: {request: url, as: url}
+    title: [{index: title}, {css: "h2"}]
+    published_at: [{index: published}, {css: "meta[property='article:published_time']", attr: content, as: utc_datetime}]
+    categories: {index: categories, many: true}
+    summary: {index: description}
+    body: {css: "article .entry-content", as: paragraphs, min_length: 40}
+    documents: {css: "article a[href$='.pdf'], article a[href$='.PDF']", attr: href, as: url, many: true}

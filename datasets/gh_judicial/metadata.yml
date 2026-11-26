@@ -1,0 +1,47 @@
+key: gh_judicial
+name: Judiciary of Ghana -- Chief Justices and current Supreme Court bench
+publisher: Judiciary of Ghana
+jurisdiction: gh
+category: pep_official
+authority_tier: AUTHORITATIVE
+official: true
+legal_basis: informational
+distribution_restriction: public
+redistribution_basis: >-
+  The Judiciary of Ghana's own official website (https://judicial.gov.gh/). robots.txt
+  (fetched live 2026-09-03) is the stock Joomla default: only system folders
+  (/administrator/, /components/, /templates/, /modules/, /plugins/, /cache/, /tmp/, ...) are
+  Disallow'd for User-agent: *; every /index.php/about-the-judiciary/... content path,
+  including the two this connector reads, is crawl-permitted. No AI-bot-specific User-agent
+  block, no Content-Signal / ai-train / LLM-Policy directive. AUTHORITATIVE: the Judiciary is
+  the publisher-authority for who has held its own highest office, so -- exactly like
+  gh_parliament -- a deterministic parse of these official pages can establish a canonical PEP
+  fact on the publisher's own say-so. Current/former derivation, identity resolution and
+  temporal status remain screening-engine concerns.
+dataset_scope: >-
+  Two official judicial.gov.gh pages, fetched every run: (1) the "List of Chief Justices"
+  NAME/PERIOD table (a complete historical succession the Judiciary itself publishes, 1876 to
+  the most recently departed Chief Justice; the table carries year ranges only, never exact
+  appointment days), and (2) the "Supreme Court Judges" page (the current bench, a numbered
+  list with the Chief Justice designated; no per-justice dates are published there). This is
+  NOT a complete historical roster of every Justice of the Supreme Court over time, and the
+  Chief Justice table's own trailing row is whoever most recently LEFT the office -- the
+  sitting Chief Justice appears only on page (2). An entry's absence from a later fetch is
+  never read here as a departure; only the engine's explicit-end-date / complete-roster rules
+  move a position out of CURRENT, and gh_judicial is deliberately not a complete-current-roster
+  source.
+connector_type: html
+# Ghana time (src/screening_crawler/scheduling.py): monthly, in Ghana's night.
+schedule: {check_every: 30d, window: "00:00-05:00"}
+priority: 90
+enabled: true
+change_detection: content_hash
+freshness_slo_hours: 2160
+anomaly_threshold: 0.5
+request_pacing_seconds: 0.5
+parser_version: gh-judicial-html-v1
+base_url: https://judicial.gov.gh/index.php/about-the-judiciary/history/list-of-chief-justices
+expected_content_type: text/html
+# The second page this source reads (the base_url is the Chief Justices list).
+endpoints:
+  supreme_court: https://judicial.gov.gh/index.php/about-the-judiciary/judges-and-magistrates/supremecourt-judges

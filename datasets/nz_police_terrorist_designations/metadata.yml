@@ -1,0 +1,43 @@
+key: nz_police_terrorist_designations
+name: New Zealand Police -- terrorist entities designated under UN Resolution 1373
+publisher: New Zealand Police
+jurisdiction: nz
+category: sanctions
+authority_tier: AUTHORITATIVE
+official: true
+legal_basis: binding
+distribution_restriction: public
+redistribution_basis: >-
+  New Zealand Police's own public page listing the entities the Prime Minister designated under
+  the Terrorism Suppression Act 2002 (UN Security Council Resolution 1373). robots.txt read and
+  honoured by the crawler's traffic gate. Terms of use: owner review pending (2026-11-06).
+dataset_scope: >-
+  Every row of the page's three tables: current designations, revoked designations and expired
+  designations. Each row keeps the table heading it was listed under, so a revoked or expired
+  designation is never read as current, plus its designation and renewal dates and the links
+  to each statement of case (addresses only; the PDFs are not fetched). New Zealand's lists
+  mirroring the UN 1267/1989/2253/1988 committees are not collected here: un_sc_consolidated
+  carries those from the UN itself.
+connector_type: html
+schedule: {check_every: 1d, ready_by: "07:00"}
+priority: 40
+# Disabled until the owner records the terms basis (docs/adding-a-source.md). Endpoint confirmed
+# live 2026-11-06 (endpoint survey, then one fetch through the traffic gate).
+enabled: false
+change_detection: content_hash
+freshness_slo_hours: 48
+# About 25 rows in total; losing a third of them means the page layout changed.
+anomaly_threshold: 0.3
+parser_version: nz-police-1373-page-table-v1
+base_url: https://www.police.govt.nz/advice/personal-community/counterterrorism/designated-entities/lists-associated-with-resolution-1373
+expected_content_type: text/html
+
+acquire:
+  collector: page_table
+extract:
+  format: html
+  rows: "table tr"
+  table_heading: "h1, h2"
+  key: ["table heading", "Terrorist entity"]
+  kind: {value: DesignatedEntity}
+  empty_message: nz_police_terrorist_designations found no rows in the designation tables

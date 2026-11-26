@@ -1,0 +1,23 @@
+SELECT ?entity ?name ?description (GROUP_CONCAT(DISTINCT ?kindLabel; separator="|") AS ?kinds) (SAMPLE(?country) AS ?countryCode) (SAMPLE(?directs) AS ?directsOrg) (SAMPLE(?parent) AS ?parentOrg) (SAMPLE(?logo) AS ?logoFile) (SAMPLE(?website) AS ?officialWebsite) (SAMPLE(?inception) AS ?inceptionDate) (SAMPLE(?dissolved) AS ?dissolvedDate) WHERE {
+  {
+    SELECT DISTINCT ?entity WHERE {
+      { ?person wdt:P31 wd:Q5; p:P39/ps:P39 ?entity. { ?entity wdt:P17 wd:Q117 } UNION { ?entity wdt:P1001 wd:Q117 } }
+      UNION { ?person wdt:P31 wd:Q5; wdt:P27 wd:Q117; p:P39/ps:P39 ?entity }
+      UNION { ?person wdt:P31 wd:Q5; wdt:P27 wd:Q117; p:P39 ?st. ?st pq:P2389|pq:P642|pq:P108 ?entity }
+      UNION { ?person wdt:P31 wd:Q5; p:P39 ?st. ?st ps:P39 ?pos. { ?pos wdt:P17 wd:Q117 } UNION { ?pos wdt:P1001 wd:Q117 } ?st pq:P2389|pq:P642|pq:P108 ?entity }
+      UNION { ?entity wdt:P17 wd:Q117; wdt:P169|wdt:P488|wdt:P3320|wdt:P1037 ?h. ?h wdt:P31 wd:Q5 }
+      UNION { ?person wdt:P31 wd:Q5; wdt:P39 ?pos. { ?pos wdt:P17 wd:Q117 } UNION { ?pos wdt:P1001 wd:Q117 } ?pos wdt:P2389 ?entity }
+    }
+  }
+  ?entity rdfs:label ?name FILTER(LANG(?name) = "en")
+  OPTIONAL { ?entity schema:description ?description FILTER(LANG(?description) = "en") }
+  OPTIONAL { ?entity wdt:P31|wdt:P279 ?kind. ?kind rdfs:label ?kindLabel FILTER(LANG(?kindLabel) = "en") }
+  OPTIONAL { ?entity wdt:P17 ?c. ?c wdt:P297 ?country }
+  OPTIONAL { ?entity wdt:P2389 ?directs }
+  OPTIONAL { ?entity wdt:P749|wdt:P361 ?parent }
+  OPTIONAL { ?entity wdt:P154 ?logo }
+  OPTIONAL { ?entity wdt:P856 ?website }
+  OPTIONAL { ?entity wdt:P571 ?inception }
+  OPTIONAL { ?entity wdt:P576 ?dissolved }
+}
+GROUP BY ?entity ?name ?description

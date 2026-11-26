@@ -1,4 +1,4 @@
-"""Intake parser and PEP-shaped adapter for Ghana state-owned enterprise board members overseen by SIGA.
+"""Intake parser and PEP-shaped connector for Ghana state-owned enterprise board members overseen by SIGA.
 
 Unlike every other dataset in this repository, there is no publisher bytes
 to parse: the "source" is a reviewed intake file (``intake/current.yml``)
@@ -21,11 +21,10 @@ from typing import Any
 import yaml
 
 from screening_crawler.assertions import AssertionState, PepAssertion
-from screening_crawler.datasets import DatasetMetadata
+from screening_crawler.connectors import SourceConfig
 from screening_crawler.errors import InvalidTransition, QuarantineRequired
 from screening_crawler.field_inventory import FieldInventory
 from screening_crawler.model import Snapshot, SourceRecord, utc_iso
-from screening_crawler.pep import PepProjectionInput, assertion_from_parsed
 from screening_crawler.source import ParsedRecord
 from screening_crawler.storage import BlobStore
 
@@ -143,13 +142,18 @@ class GhSigaBoardsIntakeParserV1:
         )
 
 
-class GhSigaBoardsPepAdapter:
+class GhSigaBoardsConnector:
+    """Person/Position/Occupancy construction moved to screening-engine's PEP normalizer --
+    see docs/decisions/crawler-engine-boundary.md. What stays here is exactly what only this
+    connector can do: validate the reviewed-intake lifecycle before a record becomes a
+    RawRecord at all.
+    """
+
     def __init__(self) -> None:
-        self.metadata = DatasetMetadata.from_path(ROOT / "metadata.yml")
+        self.metadata = SourceConfig.from_path(ROOT / "metadata.yml")
         self.metadata.validate()
         self.parser = GhSigaBoardsIntakeParserV1()
         self.inventory = FieldInventory.from_path(ROOT / "fields.yml")
-        self.mapping_version = self.metadata.mapping_version
 
     def validate_source(
         self, snapshot: Snapshot, records: list[SourceRecord], store: BlobStore
@@ -163,23 +167,5 @@ class GhSigaBoardsPepAdapter:
             )
         return findings
 
-    def projection_input_for(self, record: SourceRecord) -> PepProjectionInput:
-        native = record.parsed
-        return PepProjectionInput(
-            source_record=record,
-            person_native_key=native["person_native_key"],
-            published_name=native["published_name"],
-            name_source_path="$.published_name",
-            position_native_key=native["position_native_key"],
-            published_position=native["published_position"],
-            position_source_path="$.published_position",
-            valid_from=native.get("valid_from"),
-            valid_to=native.get("valid_to"),
-            date_precision=native["precision"],
-        )
 
-    def assertion_for(self, record: SourceRecord) -> PepAssertion:
-        return assertion_from_parsed(record)
-
-
-adapter = GhSigaBoardsPepAdapter()
+connector = GhSigaBoardsConnector()

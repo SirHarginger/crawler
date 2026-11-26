@@ -4,7 +4,7 @@
 <sdnList xmlns="https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/XML">
   <publshInformation>
     <Publish_Date>03/01/2024</Publish_Date>
-    <Record_Count>2</Record_Count>
+    <Record_Count>4</Record_Count>
   </publshInformation>
   <sdnEntry>
     <uid>SYN-9001</uid>
@@ -80,5 +80,45 @@
         <country>Synthetica</country>
       </address>
     </addressList>
+  </sdnEntry>
+  <!-- Vessel/Aircraft shapes below are modeled on real live sdnEntry structure, fetched and
+       inspected 2026-08-28 against the real, current SDN.XML (see the us_ofac_sdn.crawler
+       module docstring history), with every value replaced by fabricated synthetic data. -->
+  <sdnEntry>
+    <uid>SYN-9003</uid>
+    <lastName>SYNTHETIC VESSEL</lastName>
+    <sdnType>Vessel</sdnType>
+    <programList>
+      <program>SYNTHETIC-CUBA</program>
+    </programList>
+    <vesselInfo>
+      <callSign>SYN1234</callSign>
+      <vesselType>Tug</vesselType>
+      <vesselFlag>Synthetica</vesselFlag>
+      <vesselOwner>Synthetic Shipping Co.</vesselOwner>
+      <tonnage>500</tonnage>
+      <grossRegisteredTonnage>212</grossRegisteredTonnage>
+    </vesselInfo>
+  </sdnEntry>
+  <sdnEntry>
+    <uid>SYN-9004</uid>
+    <lastName>SYN-AIR</lastName>
+    <sdnType>Aircraft</sdnType>
+    <remarks>(Linked To: SYNTHETIC AIR)</remarks>
+    <programList>
+      <program>SYNTHETIC-SDGT</program>
+    </programList>
+    <idList>
+      <id>
+        <uid>SYN-9004-ID1</uid>
+        <idType>Aircraft Model</idType>
+        <idNumber>SYN-100</idNumber>
+      </id>
+      <id>
+        <uid>SYN-9004-ID2</uid>
+        <idType>Aircraft Manufacturer's Serial Number (MSN)</idType>
+        <idNumber>0000000000</idNumber>
+      </id>
+    </idList>
   </sdnEntry>
 </sdnList>

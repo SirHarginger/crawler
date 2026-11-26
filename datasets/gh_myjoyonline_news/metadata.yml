@@ -1,0 +1,47 @@
+key: gh_myjoyonline_news
+name: MyJoyOnline -- live news RSS feed
+publisher: MyJoyOnline (Multimedia Group Limited)
+jurisdiction: gh
+category: news
+authority_tier: RELIABLE_MEDIA
+official: false
+legal_basis: informational
+distribution_restriction: public
+redistribution_basis: >-
+  Publisher's own public RSS feed, offered by the publisher for syndication. robots.txt
+  (checked live 2026-09-01) is permissive -- only /wp-admin/ disallowed for all agents, an
+  explicit Mediapartners-Google allow, no AI-bot-specific exclusion and no Content-Signal
+  directive of any kind. See docs/media-crawler-source-audit.md and
+  docs/media-source-myjoyonline.md for the full verification trail.
+dataset_scope: >-
+  MyJoyOnline's own RSS feed (https://www.myjoyonline.com/feed/) -- the ~50 most recently
+  published articles at fetch time, each with full article body inline via content:encoded.
+  This is NOT a complete historical archive of MyJoyOnline's article corpus: older articles
+  roll off the feed window as new ones are published, and an article's absence from a later
+  fetch must never be interpreted as the publisher deleting or retracting it (see
+  docs/media-source-myjoyonline.md's "What this source is not"). RELIABLE_MEDIA per
+  docs/source-registry.md's trust model: this connector can only ever produce evidence that
+  supports a screening-engine claim, never one that independently establishes a canonical PEP
+  or sanctions fact on its own say-so.
+connector_type: rss
+schedule: every_2_hours
+priority: 150
+enabled: true
+change_detection: etag_last_modified
+# The live feed returns both ETag and Last-Modified (verified 2026-09-01), so a genuinely
+# unchanged feed short-circuits to a 304/UNCHANGED run with no parsing at all -- the real
+# "incremental" mechanism for this connector (see docs/media-source-myjoyonline.md's
+# "Incremental behavior" section). A *changed* feed (the common case -- new articles arrive
+# roughly hourly) still re-parses the whole ~50-item window every run; duplicate suppression
+# across runs then falls out of the existing release-to-release diff engine keying on
+# (record_kind, canonical_url), not a separately invented cursor store.
+freshness_slo_hours: 6
+# A closed-universe roster or sanctions list shrinking is a red flag (a broken selector, a
+# truncated fetch). A rolling ~50-item news feed window is expected to turn over substantially
+# between two-hourly polls -- normal publication volume, not an anomaly -- so this source uses
+# a deliberately high threshold rather than the tight ones authoritative PEP/sanctions sources
+# use. Documented explicitly, not silently copied from an unrelated source.
+anomaly_threshold: 0.9
+parser_version: gh-myjoyonline-rss-v1
+base_url: https://www.myjoyonline.com/feed/
+expected_content_type: application/rss+xml

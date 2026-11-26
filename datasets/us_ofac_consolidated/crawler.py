@@ -1,4 +1,4 @@
-"""Versioned parser, interpretation, and projection for OFAC Consolidated-shaped XML fixtures.
+"""Versioned parser and projection for OFAC Consolidated-shaped XML fixtures.
 
 The Consolidated (non-SDN) list is published through the same pipeline and
 XML schema as us_ofac_sdn (see that dataset's crawler.py for the identical
@@ -16,12 +16,10 @@ from pathlib import Path
 from typing import Any
 from xml.etree import ElementTree
 
-from screening_crawler.datasets import DatasetMetadata
-from screening_crawler.domain import DomainObject
+from screening_crawler.connectors import SourceConfig
 from screening_crawler.errors import QuarantineRequired
 from screening_crawler.field_inventory import FieldInventory
 from screening_crawler.model import Snapshot, SourceRecord
-from screening_crawler.projection import PropertyInput
 from screening_crawler.source import ParsedRecord
 from screening_crawler.storage import BlobStore
 
@@ -152,99 +150,19 @@ class OfacConsolidatedXmlParserV1:
         return native
 
 
-class OfacConsolidatedProjectionProfileV1:
-    source_key = "us_ofac_consolidated"
-    mapping_version = "ofac-consolidated-ftm-v1"
+class OfacConsolidatedConnector:
+    """FollowTheMoney projection used to live here as ``OfacConsolidatedProjectionProfileV1``;
+    it moved to screening-engine's sanctions normalizers -- see
+    docs/decisions/crawler-engine-boundary.md. A normalizer for this dataset has not been
+    ported yet (known limitation); this connector's RawRecords are correct and complete
+    regardless, since the native payload was never lossy.
+    """
 
-    def schema_for(self, record: SourceRecord) -> str:
-        return {"Individual": "Person", "Entity": "Organization"}[record.record_kind]
-
-    def properties_for(self, record: SourceRecord) -> list[PropertyInput]:
-        native = record.parsed
-        output: list[PropertyInput] = []
-        name_parts = [native[field] for field in ("firstName", "lastName") if native.get(field)]
-        if name_parts:
-            output.append(
-                PropertyInput(
-                    "name",
-                    " ".join(name_parts),
-                    "$.firstName|$.lastName",
-                    "derived",
-                    "join_publisher_name_parts",
-                    "1",
-                    "\x1f".join(name_parts),
-                )
-            )
-        for index, aka in enumerate(native.get("akaList", [])):
-            parts = [aka[field] for field in ("firstName", "lastName") if aka.get(field)]
-            if parts:
-                output.append(
-                    PropertyInput(
-                        "alias",
-                        " ".join(parts),
-                        f"$.akaList[{index}].firstName|$.akaList[{index}].lastName",
-                        "derived",
-                        "join_publisher_name_parts",
-                        "1",
-                        "\x1f".join(parts),
-                    )
-                )
-        for index, address in enumerate(native.get("addressList", [])):
-            if value := address.get("city"):
-                output.append(PropertyInput("address", value, f"$.addressList[{index}].city"))
-            if value := address.get("country"):
-                output.append(PropertyInput("country", value, f"$.addressList[{index}].country"))
-        for index, item in enumerate(native.get("dateOfBirthList", [])):
-            if value := item.get("dateOfBirth"):
-                output.append(
-                    PropertyInput("birthDate", value, f"$.dateOfBirthList[{index}].dateOfBirth")
-                )
-        for index, item in enumerate(native.get("nationalityList", [])):
-            if value := item.get("country"):
-                output.append(
-                    PropertyInput("nationality", value, f"$.nationalityList[{index}].country")
-                )
-        return output
-
-
-class OfacConsolidatedDomainInterpreterV1:
-    version = "ofac-consolidated-domain-v1"
-    justification = (
-        "OFAC separates the sanctioned party from its program/list membership and "
-        "identifier records, which FollowTheMoney flattens."
-    )
-
-    def interpret(self, records: list[SourceRecord]) -> list[DomainObject]:
-        return [
-            DomainObject.create(
-                source_key=record.source_key,
-                kind="OfacSanctionsEntry",
-                source_record_ids=(record.id,),
-                data={
-                    "programs": record.parsed.get("programList", []),
-                    "identifiers": [
-                        {
-                            "idType": item.get("idType"),
-                            "idNumber": item.get("idNumber"),
-                            "idCountry": item.get("idCountry"),
-                        }
-                        for item in record.parsed.get("idList", [])
-                    ],
-                },
-                interpretation_version=self.version,
-            )
-            for record in records
-        ]
-
-
-class OfacConsolidatedDatasetAdapter:
     def __init__(self) -> None:
-        self.metadata = DatasetMetadata.from_path(ROOT / "metadata.yml")
+        self.metadata = SourceConfig.from_path(ROOT / "metadata.yml")
         self.metadata.validate()
         self.parser = OfacConsolidatedXmlParserV1()
         self.inventory = FieldInventory.from_path(ROOT / "fields.yml")
-        self.projection_profile = OfacConsolidatedProjectionProfileV1()
-        self.domain_interpreter = OfacConsolidatedDomainInterpreterV1()
 
     def validate_source(
         self, snapshot: Snapshot, records: list[SourceRecord], store: BlobStore
@@ -256,4 +174,4 @@ class OfacConsolidatedDatasetAdapter:
         return findings
 
 
-adapter = OfacConsolidatedDatasetAdapter()
+connector = OfacConsolidatedConnector()

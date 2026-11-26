@@ -1,0 +1,50 @@
+key: gh_citi_news
+name: Citi Newsroom -- WordPress REST news API
+publisher: Citi Newsroom (Omni Media Limited)
+jurisdiction: gh
+category: news
+authority_tier: RELIABLE_MEDIA
+official: false
+legal_basis: informational
+distribution_restriction: public
+redistribution_basis: >-
+  Citi Newsroom's own public website (https://citinewsroom.com/). robots.txt (checked live
+  2026-09-02) is fully permissive -- literally "User-agent: * / Allow: /" with no Disallow and
+  no Crawl-delay -- and declares Sitemap: https://citinewsroom.com/sitemap.xml. There is no
+  llms.txt, no ai.txt, no /.well-known/ai.txt (all return 404), no Content-Signal response
+  header and no AI-bot-specific User-agent block of any kind. The WordPress core REST API at
+  /wp-json/wp/v2/posts is served publicly and is covered by "Allow: /"; it is WordPress core,
+  not a scraped private endpoint. Citi Newsroom is a private broadcaster (Citi FM / Citi TV);
+  RELIABLE_MEDIA per docs/source-registry.md's trust model, not AUTHORITATIVE -- this connector
+  can only ever produce evidence that supports a screening-engine claim, never one that
+  independently establishes a canonical PEP or sanctions fact. See docs/media-source-citi.md
+  and docs/media-crawler-source-audit.md.
+dataset_scope: >-
+  The most recently published posts from Citi Newsroom's WordPress REST API
+  (https://citinewsroom.com/wp-json/wp/v2/posts, newest first) -- this connector fetches the
+  newest 40 per run, each already carrying its full body text, publication/modification
+  timestamps, byline, tags and featured image. This is NOT a complete historical archive
+  (~131k posts exist); older posts fall outside the newest-40 window as new ones publish, and
+  an article's absence from a later fetch must never be read as the publisher deleting or
+  retracting it. Single-phase acquisition: one JSON request returns headline + full body +
+  metadata, so unlike gh_gna_news / gh_graphic_news there is no article-page refetch and no
+  NewsArticleRef bootstrap run.
+connector_type: json
+schedule: every_2_hours
+priority: 150
+enabled: true
+change_detection: content_hash
+# One JSON request per run, but a WordPress REST response through Cloudflare is not a reliable
+# conditional-GET target (cf-cache-status: MISS, Cache-Control: private) and the per-record
+# content-hash diff (keyed on (record_kind, canonical_url)) is what actually detects change
+# here, exactly as for gh_gna_news / gh_graphic_news.
+freshness_slo_hours: 12
+# Normal publication volume turns the newest-40 window over between polls; use the same
+# deliberately high anomaly threshold the other rolling-window media sources use rather than a
+# tight authoritative-source one.
+anomaly_threshold: 0.9
+# A single request per run -- no per-article fetches -- so no politeness pacing is needed.
+request_pacing_seconds: 0.0
+parser_version: gh-citi-news-wp-json-v1
+base_url: https://citinewsroom.com/wp-json/wp/v2/posts?per_page=40&_embed=1
+expected_content_type: application/json

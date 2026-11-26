@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "runId": "d45699ae-4dfa-4a74-9f2e-8755f5e47996",
+  "mode": "init",
+  "phase": "planning",
+  "startedAt": "2026-08-27T03:34:36.916Z",
+  "language": "en",
+  "languageChanged": false,
+  "requiredRewritePages": [],
+  "initialPages": [],
+  "sourceFingerprint": "sha256:c1ad2fcb0b20d7720e34a9bd0e29101ebf96b39a9858c27d76bd9ae05cb6d135",
+  "actor": {
+    "producerActor": "openwiki/0.4.2",
+    "metadataModel": "gpt-5.6-terra"
+  },
+  "previousLastUpdate": null,
+  "wikiGoal": "A code wiki for this repository.",
+  "beforeContentSnapshot": "632cf2073a36a4ef01dcd33b2a7a2d55b75afc69f961e55e70fa14a5e236f881",
+  "preparedWiki": {
+    "generatedProvenance": []
+  }
+}

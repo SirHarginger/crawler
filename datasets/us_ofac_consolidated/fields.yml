@@ -49,14 +49,14 @@ fields:
     safety_critical: true
   $.akaList[].uid:
     expected_type: string
-    cardinality: {min: 0, max: 20}
+    cardinality: {min: 0, max: 40}
     required: false
     disposition: retained
     reason: Publisher-native alias identifier is retained for evidence.
     coverage: {min: 0.0, max: 1.0}
   $.akaList[].type:
     expected_type: string
-    cardinality: {min: 0, max: 20}
+    cardinality: {min: 0, max: 40}
     required: false
     known_values: [a.k.a., f.k.a., n.k.a.]
     disposition: retained
@@ -65,7 +65,7 @@ fields:
     safety_critical: true
   $.akaList[].category:
     expected_type: string
-    cardinality: {min: 0, max: 20}
+    cardinality: {min: 0, max: 40}
     required: false
     known_values: [strong, weak]
     disposition: retained
@@ -74,14 +74,14 @@ fields:
     safety_critical: true
   $.akaList[].firstName:
     expected_type: string
-    cardinality: {min: 0, max: 20}
+    cardinality: {min: 0, max: 40}
     required: false
     disposition: mapped
     mapping_destination: alias
     coverage: {min: 0.0, max: 1.0}
   $.akaList[].lastName:
     expected_type: string
-    cardinality: {min: 0, max: 20}
+    cardinality: {min: 0, max: 40}
     required: false
     disposition: mapped
     mapping_destination: alias
@@ -130,21 +130,21 @@ fields:
     coverage: {min: 0.0, max: 1.0}
   $.idList[].uid:
     expected_type: string
-    cardinality: {min: 0, max: 20}
+    cardinality: {min: 0, max: 40}
     required: false
     disposition: retained
     reason: Publisher-native identifier-record key is retained for evidence.
     coverage: {min: 0.0, max: 1.0}
   $.idList[].idType:
     expected_type: string
-    cardinality: {min: 0, max: 20}
+    cardinality: {min: 0, max: 40}
     required: false
     disposition: retained
     reason: Identifier type is retained for evidence; the full publisher enumeration has not yet been confirmed against live content, so it is not constrained here.
     coverage: {min: 0.0, max: 1.0}
   $.idList[].idNumber:
     expected_type: string
-    cardinality: {min: 0, max: 20}
+    cardinality: {min: 0, max: 40}
     required: false
     disposition: retained
     reason: Strong identifier value is evidence-relevant but not yet mapped into the matching projection, pending calibration.
@@ -152,7 +152,7 @@ fields:
     safety_critical: true
   $.idList[].idCountry:
     expected_type: string
-    cardinality: {min: 0, max: 20}
+    cardinality: {min: 0, max: 40}
     required: false
     disposition: retained
     reason: Identifier issuing country is retained for evidence.
@@ -198,4 +198,108 @@ fields:
     required: false
     disposition: retained
     reason: Primary-entry qualifier is retained; its enumeration has not yet been confirmed against live content.
+    coverage: {min: 0.0, max: 1.0}
+
+  # Everything below was observed in a real live capture (2026-08-24, 481 records) but was not
+  # yet in this file. citizenshipList/placeOfBirthList are not among this dataset's explicitly
+  # modeled wrapper groups (see crawler.py's _LIST_WRAPPERS), so the parser's generic fallback
+  # captured them verbatim -- as a bare object when a record has exactly one entry, or a list
+  # when it has more than one, hence both the bare and the `[]` path variants below.
+  $.title:
+    expected_type: string
+    cardinality: {min: 0, max: 1}
+    required: false
+    disposition: retained
+    reason: Honorific/title, observed as a top-level scalar; retained for evidence.
+    coverage: {min: 0.0, max: 1.0}
+  $.addressList[].address2:
+    expected_type: string
+    cardinality: {min: 0, max: 40}
+    required: false
+    disposition: retained
+    reason: Second address line, same status as addressList[].address1.
+    coverage: {min: 0.0, max: 1.0}
+  $.addressList[].address3:
+    expected_type: string
+    cardinality: {min: 0, max: 40}
+    required: false
+    disposition: retained
+    reason: Third address line, same status as addressList[].address1.
+    coverage: {min: 0.0, max: 1.0}
+  $.idList[].expirationDate:
+    expected_type: string
+    cardinality: {min: 0, max: 40}
+    required: false
+    disposition: retained
+    reason: Identifier expiration date; retained for evidence.
+    coverage: {min: 0.0, max: 1.0}
+  $.idList[].issueDate:
+    expected_type: string
+    cardinality: {min: 0, max: 40}
+    required: false
+    disposition: retained
+    reason: Identifier issue date; retained for evidence.
+    coverage: {min: 0.0, max: 1.0}
+  $.citizenshipList.citizenship.uid:
+    expected_type: string
+    cardinality: {min: 0, max: 1}
+    required: false
+    disposition: retained
+    reason: Publisher-native citizenship-record key; single-entry (bare-object) shape -- see the group's own note above.
+    coverage: {min: 0.0, max: 1.0}
+  $.citizenshipList.citizenship.country:
+    expected_type: string
+    cardinality: {min: 0, max: 1}
+    required: false
+    disposition: retained
+    reason: Citizenship country, same shape note as citizenshipList.citizenship.uid. Not used for nationality -- nationalityList is this dataset's explicitly modeled, list-consistent source for that.
+    coverage: {min: 0.0, max: 1.0}
+  $.citizenshipList.citizenship.mainEntry:
+    expected_type: string
+    cardinality: {min: 0, max: 1}
+    required: false
+    disposition: retained
+    reason: Primary-entry qualifier, same shape note as citizenshipList.citizenship.uid.
+    coverage: {min: 0.0, max: 1.0}
+  $.placeOfBirthList.placeOfBirthItem.uid:
+    expected_type: string
+    cardinality: {min: 0, max: 1}
+    required: false
+    disposition: retained
+    reason: Publisher-native place-of-birth record key; single-entry (bare-object) shape -- see the group's own note above.
+    coverage: {min: 0.0, max: 1.0}
+  $.placeOfBirthList.placeOfBirthItem.placeOfBirth:
+    expected_type: string
+    cardinality: {min: 0, max: 1}
+    required: false
+    disposition: retained
+    reason: Place-of-birth text, same shape note as placeOfBirthList.placeOfBirthItem.uid.
+    coverage: {min: 0.0, max: 1.0}
+  $.placeOfBirthList.placeOfBirthItem.mainEntry:
+    expected_type: string
+    cardinality: {min: 0, max: 1}
+    required: false
+    disposition: retained
+    reason: Primary-entry qualifier, same shape note as placeOfBirthList.placeOfBirthItem.uid.
+    coverage: {min: 0.0, max: 1.0}
+  $.placeOfBirthList.placeOfBirthItem[].uid:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Same field as placeOfBirthList.placeOfBirthItem.uid, multi-entry (list) shape.
+    coverage: {min: 0.0, max: 1.0}
+  $.placeOfBirthList.placeOfBirthItem[].placeOfBirth:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Same field as placeOfBirthList.placeOfBirthItem.placeOfBirth, multi-entry (list) shape.
+    coverage: {min: 0.0, max: 1.0}
+  $.placeOfBirthList.placeOfBirthItem[].mainEntry:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Same field as placeOfBirthList.placeOfBirthItem.mainEntry, multi-entry (list) shape.
     coverage: {min: 0.0, max: 1.0}

@@ -1,0 +1,53 @@
+key: gh_ghanaian_times_news
+name: Ghanaian Times -- WordPress REST news API
+publisher: Ghanaian Times (New Times Corporation)
+jurisdiction: gh
+category: news
+authority_tier: RELIABLE_MEDIA
+official: false
+legal_basis: informational
+distribution_restriction: public
+redistribution_basis: >-
+  Ghanaian Times's own public website (https://ghanaiantimes.com.gh/). robots.txt (checked
+  live 2026-09-03) is the plainest of the six media sources -- a standard Yoast block,
+  `User-agent: * / Disallow:` (an empty Disallow = allow everything), only declaring the
+  sitemap. There is no llms.txt, no ai.txt, no Content-Signal response header, no AI/TDM
+  reservation, no crawl-delay and no bot-specific User-agent block. The WordPress core REST
+  API at /wp-json/wp/v2/posts is served publicly and is covered by the blanket allow; it is
+  WordPress core, not a scraped private endpoint. Ghanaian Times is published by the
+  state-owned New Times Corporation but is a newspaper, not a legal register: RELIABLE_MEDIA
+  per docs/source-registry.md's trust model, NOT AUTHORITATIVE -- this connector can only ever
+  produce evidence that supports a screening-engine claim, never one that independently
+  establishes a canonical PEP or sanctions fact. See docs/media-source-ghanaian-times.md and
+  docs/media-crawler-source-audit.md.
+dataset_scope: >-
+  The most recently published posts from Ghanaian Times's WordPress REST API
+  (https://ghanaiantimes.com.gh/wp-json/wp/v2/posts, newest first) -- this connector fetches
+  the newest 40 per run, each already carrying its full body text, publication/modification
+  timestamps, category/tag terms and featured image. This is NOT a complete historical archive;
+  older posts fall outside the newest-40 window as new ones publish, and an article's absence
+  from a later fetch must never be read as the publisher deleting or retracting it. Single-phase
+  acquisition: one JSON request returns headline + full body + metadata, so like gh_citi_news
+  (and unlike gh_gna_news / gh_graphic_news / gh_3news_news) there is no article-page refetch
+  and no NewsArticleRef bootstrap run. Ghanaian Times also exposes a full-content RSS feed
+  (/feed/) but only 10 items deep; the REST API's 40-item window is preferred.
+connector_type: json
+schedule: every_2_hours
+priority: 150
+enabled: true
+change_detection: content_hash
+# One JSON request per run; a WordPress REST response is not a reliable conditional-GET target,
+# and the per-record content-hash diff (keyed on (record_kind, canonical_url)) is what detects
+# change here, exactly as for gh_citi_news / gh_gna_news / gh_graphic_news / gh_3news_news.
+# After Gate 8C.1 a byte-stable rerun of a content_hash source terminates as UNCHANGED with no
+# new Release.
+freshness_slo_hours: 12
+# Ghanaian Times publishes fast (~4 articles/hour weekday); normal volume turns the newest-40
+# window over between polls, so this source uses the same deliberately high anomaly threshold
+# the other rolling-window media sources use. Documented, not copied silently.
+anomaly_threshold: 0.9
+# A single request per run -- no per-article fetches -- so no politeness pacing is needed.
+request_pacing_seconds: 0.0
+parser_version: gh-ghanaian-times-news-wp-json-v1
+base_url: https://ghanaiantimes.com.gh/wp-json/wp/v2/posts?per_page=40&_embed=1
+expected_content_type: application/json

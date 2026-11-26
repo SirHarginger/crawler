@@ -1,0 +1,199 @@
+version: gh-wikidata-images-fields-v1
+fields:
+  $.subject_qid:
+    expected_type: string
+    cardinality:
+      min: 1
+      max: 1
+    required: true
+    disposition: retained
+    reason: Wikidata item the image belongs to, through its own P18/P154 statement.
+    coverage:
+      min: 1
+      max: 1
+    safety_critical: true
+  $.image_role:
+    expected_type: string
+    cardinality:
+      min: 1
+      max: 1
+    required: true
+    disposition: retained
+    reason: portrait or logo.
+    coverage:
+      min: 1
+      max: 1
+    safety_critical: true
+    known_values:
+    - portrait
+    - logo
+  $.file_name:
+    expected_type: string
+    cardinality:
+      min: 1
+      max: 1
+    required: true
+    disposition: retained
+    reason: Commons file name.
+    coverage:
+      min: 1
+      max: 1
+    safety_critical: true
+  $.file_page_url:
+    expected_type: string
+    cardinality:
+      min: 1
+      max: 1
+    required: true
+    disposition: retained
+    reason: Commons description page (licence, author).
+    coverage:
+      min: 1
+      max: 1
+    safety_critical: true
+  $.image_sha256:
+    expected_type: string
+    cardinality:
+      min: 1
+      max: 1
+    required: true
+    disposition: retained
+    reason: Content hash of the captured thumbnail.
+    coverage:
+      min: 1
+      max: 1
+    safety_critical: true
+  $.image_storage_key:
+    expected_type: string
+    cardinality:
+      min: 1
+      max: 1
+    required: true
+    disposition: retained
+    reason: Capture-store key of the thumbnail bytes.
+    coverage:
+      min: 1
+      max: 1
+    safety_critical: true
+  $.mime_type:
+    expected_type: string
+    cardinality:
+      min: 1
+      max: 1
+    required: true
+    disposition: retained
+    reason: Sniffed image type.
+    coverage:
+      min: 1
+      max: 1
+    safety_critical: true
+  $.byte_size:
+    expected_type: integer
+    cardinality:
+      min: 1
+      max: 1
+    required: true
+    disposition: retained
+    reason: Thumbnail size in bytes.
+    coverage:
+      min: 1
+      max: 1
+    safety_critical: true
+  $.width:
+    expected_type: integer
+    cardinality:
+      min: 0
+      max: 1
+    required: false
+    disposition: retained
+    reason: Decoded width.
+    coverage:
+      min: 0
+      max: 1
+    safety_critical: false
+  $.height:
+    expected_type: integer
+    cardinality:
+      min: 0
+      max: 1
+    required: false
+    disposition: retained
+    reason: Decoded height.
+    coverage:
+      min: 0
+      max: 1
+    safety_critical: false
+  $.license:
+    expected_type: string
+    cardinality:
+      min: 1
+      max: 1
+    required: true
+    disposition: retained
+    reason: Licence short name Commons states for the file.
+    coverage:
+      min: 1
+      max: 1
+    safety_critical: true
+  $.license_url:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 1
+    required: false
+    disposition: retained
+    reason: Licence URL.
+    coverage:
+      min: 0
+      max: 1
+    safety_critical: false
+  $.attribution_required:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 1
+    required: false
+    disposition: retained
+    reason: Whether the licence requires attribution, as Commons states it.
+    coverage:
+      min: 0
+      max: 1
+    safety_critical: false
+  $.attribution:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 1
+    required: false
+    disposition: retained
+    reason: Required attribution text.
+    coverage:
+      min: 0
+      max: 1
+    safety_critical: false
+  $.author:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 1
+    required: false
+    disposition: retained
+    reason: Author as Commons states it.
+    coverage:
+      min: 0
+      max: 1
+    safety_critical: false
+  $.subject_source:
+    expected_type: string
+    cardinality:
+      min: 1
+      max: 1
+    required: true
+    disposition: retained
+    reason: The discovery source whose item ids the subject_qid belongs to.
+    coverage:
+      min: 1.0
+      max: 1.0
+    safety_critical: true
+    known_values:
+    - gh_wikidata_offices

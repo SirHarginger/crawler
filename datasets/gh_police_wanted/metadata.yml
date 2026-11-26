@@ -1,0 +1,39 @@
+key: gh_police_wanted
+name: Ghana Police Service -- wanted persons
+publisher: Ghana Police Service
+jurisdiction: gh
+category: government_release
+authority_tier: AUTHORITATIVE
+official: true
+legal_basis: informational
+distribution_restriction: public
+redistribution_basis: >-
+  The Ghana Police Service's own public website, its Wanted Persons page; robots.txt read and
+  honoured by the crawler's traffic gate. Terms of use: owner review pending (2026-11-01).
+dataset_scope: >-
+  The people listed on the Wanted Persons page: name, the link to their profile and the address
+  of the photograph the Police publish (the address only; no image is stored here). Being
+  listed as wanted is not a conviction.
+connector_type: html
+schedule: {check_every: 1d, ready_by: "07:00"}
+priority: 120
+enabled: true
+change_detection: content_hash
+freshness_slo_hours: 48
+anomaly_threshold: 0.5
+parser_version: gh-police-wanted-page-table-v1
+base_url: https://police.gov.gh/en/index.php/wanted-persons/
+expected_content_type: text/html
+
+acquire:
+  collector: page_table
+extract:
+  format: html
+  rows: "div.staff_list li"
+  key: profile_url
+  kind: {value: WantedPerson}
+  empty_message: gh_police_wanted found nobody on the Wanted Persons page
+  fields:
+    name: {css: ".staff_info h4 a"}
+    profile_url: {css: ".staff_info h4 a", attr: href, as: url}
+    photo_url: {css: ".staff_image img", attr: src, as: url}

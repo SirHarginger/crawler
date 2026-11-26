@@ -1,0 +1,342 @@
+[
+ {
+  "id": 900001,
+  "type": "post",
+  "status": "publish",
+  "format": "standard",
+  "date_gmt": "2099-03-02T09:15:00",
+  "modified_gmt": "2099-03-02T09:15:01",
+  "slug": "synthetic-minister-commissions-water-project",
+  "link": "https://ghanaiantimes.com.gh/synthetic-minister-commissions-water-project/",
+  "guid": {
+   "rendered": "https://ghanaiantimes.com.gh/?p=900001"
+  },
+  "title": {
+   "rendered": "Synthetic Minister commissions placeholder water project"
+  },
+  "excerpt": {
+   "rendered": "<p>A one-sentence synthetic excerpt [&hellip;]</p>"
+  },
+  "content": {
+   "rendered": "<p class=\"wp-block-paragraph\">Synthetic Minister has commissioned a placeholder water project in Faketown, describing it as a boost for rural services.</p>\n\n\n\n<p class=\"wp-block-paragraph\">The project, funded by a placeholder grant, will serve 12 communities, the Minister said on Monday, March 2, 2099.</p>\n\n\n\n<p class=\"wp-block-paragraph\">&ldquo;This is a placeholder programme and nothing here describes a real person,&rdquo; he added.</p>\n\n\n\n<p class=\"wp-block-paragraph\">By: Ama Synthetic</p>\n\n\n\n<p class=\"wp-block-paragraph\"></p>\n"
+  },
+  "_embedded": {
+   "author": [
+    {
+     "id": 7,
+     "name": "Admin1",
+     "slug": "admin1"
+    }
+   ],
+   "wp:featuredmedia": [
+    {
+     "source_url": "https://ghanaiantimes.com.gh/wp-content/uploads/2099/03/water.jpeg",
+     "media_type": "image",
+     "mime_type": "image/jpeg"
+    }
+   ],
+   "wp:term": [
+    [
+     {
+      "taxonomy": "category",
+      "name": "News"
+     },
+     {
+      "taxonomy": "category",
+      "name": "Hot!"
+     }
+    ],
+    [
+     {
+      "taxonomy": "post_tag",
+      "name": "Faketown"
+     },
+     {
+      "taxonomy": "post_tag",
+      "name": "Water"
+     }
+    ]
+   ]
+  }
+ },
+ {
+  "id": 900002,
+  "type": "post",
+  "status": "publish",
+  "date_gmt": "2099-03-03T07:05:00",
+  "modified_gmt": "2099-03-03T07:05:01",
+  "link": "https://ghanaiantimes.com.gh/synthetic-court-adjourns-case/",
+  "title": {
+   "rendered": "Faketown court adjourns synthetic case"
+  },
+  "content": {
+   "rendered": "<p class=\"wp-block-paragraph\">The Faketown High Court has adjourned a synthetic placeholder case to April, the registrar said on Tuesday. No charge has been filed.</p>\n\n\n\n<p class=\"wp-block-paragraph\">Proceedings will resume once submissions are complete.</p>\n\n\n\n<p class=\"wp-block-paragraph\">BY KWAME SYNTHETIC &amp; AMA PLACEHOLDER,</p>\n<figure class=\"wp-block-image\"><a href=\"https://ghanaiantimes.com.gh/\"><img src=\"https://ghanaiantimes.com.gh/wp-content/uploads/2026/01/GTimeslogo.jpg\"/></a></figure>\n"
+  },
+  "_embedded": {
+   "author": [
+    {
+     "id": 7,
+     "name": "Admin1",
+     "slug": "admin1"
+    }
+   ],
+   "wp:featuredmedia": [
+    {
+     "source_url": "https://ghanaiantimes.com.gh/wp-content/uploads/2099/03/court.jpeg",
+     "media_type": "image",
+     "mime_type": "image/jpeg"
+    }
+   ],
+   "wp:term": [
+    [
+     {
+      "taxonomy": "category",
+      "name": "News"
+     },
+     {
+      "taxonomy": "category",
+      "name": "Hot!"
+     }
+    ],
+    [
+     {
+      "taxonomy": "post_tag",
+      "name": "Faketown"
+     },
+     {
+      "taxonomy": "post_tag",
+      "name": "Courts"
+     }
+    ]
+   ]
+  }
+ },
+ {
+  "id": 900003,
+  "type": "post",
+  "status": "publish",
+  "date_gmt": "2099-03-03T08:00:00",
+  "modified_gmt": "2099-03-03T08:00:01",
+  "link": "https://ghanaiantimes.com.gh/synthetic-roads-programme-review/",
+  "title": {
+   "rendered": "Synthetic officials review roads programme"
+  },
+  "content": {
+   "rendered": "<p class=\"wp-block-paragraph\">Synthetic officials met in Faketown on Monday to review a placeholder roads programme, pledging to accelerate work on three stalled contracts and to publish quarterly progress reports for the affected districts.</p>\n\n\n\n<p class=\"wp-block-paragraph\">The review covered funding, contractor performance and land compensation, officials said. <a href=\"https://timesnewsplus.com/newspapers\" target=\"_blank\" rel=\"noreferrer noopener\">Read More</a></p>\n\n\n\n<p class=\"wp-block-paragraph\">You can now read the *Ghanaian Times* and *The Spectator* newspapers digitally on <a href=\"https://timesnewsplus.com/newspapers\">#TimesNewsPlus</a></p>\n\n\n\n<p class=\"wp-block-paragraph\">Follow our WhatsApp Channel now! <a href=\"https://whatsapp.com/channel/xxx\">https://whatsapp.com/channel/xxx</a></p>\n"
+  },
+  "_embedded": {
+   "author": [
+    {
+     "id": 7,
+     "name": "Admin1",
+     "slug": "admin1"
+    }
+   ],
+   "wp:featuredmedia": [
+    {
+     "source_url": "https://ghanaiantimes.com.gh/wp-content/uploads/2099/03/roads.jpeg",
+     "media_type": "image",
+     "mime_type": "image/jpeg"
+    }
+   ],
+   "wp:term": [
+    [
+     {
+      "taxonomy": "category",
+      "name": "News"
+     },
+     {
+      "taxonomy": "category",
+      "name": "Hot!"
+     }
+    ],
+    []
+   ]
+  }
+ },
+ {
+  "id": 900004,
+  "type": "post",
+  "status": "publish",
+  "date_gmt": "2099-03-04T06:30:00",
+  "modified_gmt": "2099-03-04T06:30:01",
+  "link": "https://ghanaiantimes.com.gh/synthetic-committee-to-reconvene/",
+  "title": {
+   "rendered": "Synthetic committee to reconvene"
+  },
+  "content": {
+   "rendered": "<p class=\"wp-block-paragraph\">A synthetic desk report about a placeholder committee sitting in Faketown. Nothing here refers to a real person or event.</p>\n\n\n\n<p class=\"wp-block-paragraph\">The committee will reconvene next week, the statement said.</p>\n\n\n\n<p class=\"wp-block-paragraph\">By: TIMES REPORTER</p>\n"
+  },
+  "_embedded": {
+   "author": [
+    {
+     "id": 7,
+     "name": "Admin1",
+     "slug": "admin1"
+    }
+   ],
+   "wp:term": [
+    [
+     {
+      "taxonomy": "category",
+      "name": "News"
+     },
+     {
+      "taxonomy": "category",
+      "name": "Hot!"
+     }
+    ],
+    [
+     {
+      "taxonomy": "post_tag",
+      "name": "Faketown"
+     }
+    ]
+   ]
+  }
+ },
+ {
+  "id": 900005,
+  "type": "post",
+  "status": "publish",
+  "date_gmt": "2099-03-04T10:00:00",
+  "modified_gmt": "2099-03-04T10:00:00",
+  "link": "https://ghanaiantimes.com.gh/synthetic-wire-international-event/",
+  "title": {
+   "rendered": "Synthetic wire international event"
+  },
+  "content": {
+   "rendered": "<p class=\"wp-block-paragraph\">Synthetic wire copy about a placeholder international event, attributed to a news agency and carrying no local byline paragraph.</p>\n\n\n\n<p class=\"wp-block-paragraph\">Officials gave no further detail, the agency said.-AFP</p>\n"
+  },
+  "_embedded": {
+   "author": [
+    {
+     "id": 7,
+     "name": "Admin1",
+     "slug": "admin1"
+    }
+   ],
+   "wp:term": [
+    [
+     {
+      "taxonomy": "category",
+      "name": "News"
+     },
+     {
+      "taxonomy": "category",
+      "name": "Hot!"
+     }
+    ],
+    []
+   ]
+  }
+ },
+ {
+  "id": 900006,
+  "type": "post",
+  "status": "publish",
+  "date_gmt": "2099-03-04T11:00:00",
+  "modified_gmt": "2099-03-04T11:00:00",
+  "link": "https://ghanaiantimes.com.gh/synthetic-thin/",
+  "title": {
+   "rendered": "Synthetic thin stub"
+  },
+  "content": {
+   "rendered": "<p class=\"wp-block-paragraph\">Too short.</p>"
+  },
+  "_embedded": {
+   "author": [
+    {
+     "id": 7,
+     "name": "Admin1",
+     "slug": "admin1"
+    }
+   ],
+   "wp:term": [
+    [
+     {
+      "taxonomy": "category",
+      "name": "News"
+     },
+     {
+      "taxonomy": "category",
+      "name": "Hot!"
+     }
+    ],
+    []
+   ]
+  }
+ },
+ {
+  "id": 900007,
+  "type": "post",
+  "status": "publish",
+  "date_gmt": "",
+  "modified_gmt": "",
+  "link": "https://ghanaiantimes.com.gh/synthetic-no-date/",
+  "title": {
+   "rendered": "Synthetic no-date post"
+  },
+  "content": {
+   "rendered": "<p class=\"wp-block-paragraph\">Synthetic Minister has commissioned a placeholder water project in Faketown, describing it as a boost for rural services.</p>\n\n\n\n<p class=\"wp-block-paragraph\">The project, funded by a placeholder grant, will serve 12 communities, the Minister said on Monday, March 2, 2099.</p>\n\n\n\n<p class=\"wp-block-paragraph\">&ldquo;This is a placeholder programme and nothing here describes a real person,&rdquo; he added.</p>\n\n\n\n<p class=\"wp-block-paragraph\">By: Ama Synthetic</p>\n\n\n\n<p class=\"wp-block-paragraph\"></p>\n"
+  },
+  "_embedded": {
+   "author": [
+    {
+     "id": 7,
+     "name": "Admin1",
+     "slug": "admin1"
+    }
+   ],
+   "wp:term": [
+    [
+     {
+      "taxonomy": "category",
+      "name": "News"
+     },
+     {
+      "taxonomy": "category",
+      "name": "Hot!"
+     }
+    ],
+    []
+   ]
+  }
+ },
+ {
+  "id": 900008,
+  "type": "post",
+  "status": "publish",
+  "date_gmt": "2099-03-04T12:00:00",
+  "modified_gmt": "2099-03-04T12:00:00",
+  "link": "https://ghanaiantimes.com.gh/category/sports/",
+  "title": {
+   "rendered": "Sports category index"
+  },
+  "content": {
+   "rendered": "<p class=\"wp-block-paragraph\">Synthetic Minister has commissioned a placeholder water project in Faketown, describing it as a boost for rural services.</p>\n\n\n\n<p class=\"wp-block-paragraph\">The project, funded by a placeholder grant, will serve 12 communities, the Minister said on Monday, March 2, 2099.</p>\n\n\n\n<p class=\"wp-block-paragraph\">&ldquo;This is a placeholder programme and nothing here describes a real person,&rdquo; he added.</p>\n\n\n\n<p class=\"wp-block-paragraph\">By: Ama Synthetic</p>\n\n\n\n<p class=\"wp-block-paragraph\"></p>\n"
+  },
+  "_embedded": {
+   "author": [
+    {
+     "id": 7,
+     "name": "Admin1",
+     "slug": "admin1"
+    }
+   ],
+   "wp:term": [
+    [
+     {
+      "taxonomy": "category",
+      "name": "News"
+     },
+     {
+      "taxonomy": "category",
+      "name": "Hot!"
+     }
+    ],
+    []
+   ]
+  }
+ }
+]

@@ -1,0 +1,81 @@
+version: gh-siga-entities-fields-v1
+# Every path a gh_siga_entities record emits, exactly as SIGA publishes it -- an absent field is
+# omitted, never padded. Two record kinds:
+#   specified_entity_ref -- a sitemap entry only {entity_url, discovery_rank}: the discovery run,
+#     and any entity whose page this run did not fetch.
+#   specified_entity     -- one directory page: name, chief executive, sector, entity type,
+#     website.
+fields:
+  $.entity_url:
+    expected_type: string
+    cardinality: {min: 1, max: 1}
+    required: true
+    disposition: retained
+    reason: >-
+      The entity's SIGA directory page, its identity key here (publisher_native_key) and the
+      citation an analyst opens.
+    coverage: {min: 1.0, max: 1.0}
+    safety_critical: true
+  $.discovery_rank:
+    expected_type: integer
+    cardinality: {min: 1, max: 1}
+    required: true
+    disposition: retained
+    reason: Position in SIGA's entity sitemap at fetch time; provenance only.
+    coverage: {min: 1.0, max: 1.0}
+    record_kinds: [specified_entity_ref]
+  $.entity_key:
+    expected_type: string
+    cardinality: {min: 1, max: 1}
+    required: true
+    disposition: retained
+    reason: The page slug, a stable source-native identifier for the entity.
+    coverage: {min: 1.0, max: 1.0}
+    record_kinds: [specified_entity]
+    safety_critical: true
+  $.name:
+    expected_type: string
+    cardinality: {min: 1, max: 1}
+    required: true
+    disposition: retained
+    reason: The entity's name as the page title gives it.
+    coverage: {min: 1.0, max: 1.0}
+    record_kinds: [specified_entity]
+    safety_critical: true
+  $.chief_executive:
+    expected_type: string
+    cardinality: {min: 0, max: 1}
+    required: false
+    disposition: retained
+    reason: >-
+      The person SIGA names as the entity's CEO, verbatim (honorifics included). The current
+      holder only; no dates are published.
+    coverage: {min: 0.5, max: 1.0}
+    record_kinds: [specified_entity]
+    safety_critical: true
+  $.sector:
+    expected_type: string
+    cardinality: {min: 0, max: 1}
+    required: false
+    disposition: retained
+    reason: SIGA's sector for the entity.
+    coverage: {min: 0.5, max: 1.0}
+    record_kinds: [specified_entity]
+  $.entity_type:
+    expected_type: string
+    cardinality: {min: 0, max: 1}
+    required: false
+    disposition: retained
+    reason: >-
+      SOE, JVC or OSE as SIGA classifies the entity. The engine uses it to decide whether a
+      chief executive leads a state-owned enterprise.
+    coverage: {min: 0.5, max: 1.0}
+    record_kinds: [specified_entity]
+  $.website:
+    expected_type: string
+    cardinality: {min: 0, max: 1}
+    required: false
+    disposition: retained
+    reason: The entity's own website as SIGA lists it.
+    coverage: {min: 0.0, max: 1.0}
+    record_kinds: [specified_entity]

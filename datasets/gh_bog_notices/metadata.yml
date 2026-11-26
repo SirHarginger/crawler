@@ -1,0 +1,40 @@
+key: gh_bog_notices
+name: Bank of Ghana -- news, notices and press releases
+publisher: Bank of Ghana
+jurisdiction: gh
+category: regulatory
+authority_tier: AUTHORITATIVE
+official: true
+legal_basis: informational
+distribution_restriction: public
+redistribution_basis: >-
+  The Bank of Ghana's own public website (https://www.bog.gov.gh/), its all-news listing page
+  (its RSS feed is published but empty; the WordPress REST API serves the items); robots.txt read and honoured by the crawler's traffic
+  gate. Terms of use: owner review pending (2026-11-01).
+dataset_scope: >-
+  Every item the Bank publishes as news (the same items as its all-news page): notices (including licence revocations and directives),
+  press releases and statements, each with its page title, text and the documents it links (the
+  Bank publishes most notices as PDF attachments).
+connector_type: json
+schedule: {check_every: 6h, ready_by: "07:00"}
+priority: 120
+enabled: true
+change_detection: content_hash
+freshness_slo_hours: 24
+anomaly_threshold: 0.2
+parser_version: gh-bog-notices-api-v1
+# The Bank's own WordPress REST API for its `news` posts (the all-news page loads them with
+# JavaScript, so its HTML holds no links). Every field the API returns is kept as published.
+base_url: https://www.bog.gov.gh/wp-json/wp/v2/news
+expected_content_type: application/json
+
+acquire:
+  collector: api
+  query: {orderby: date, order: desc}
+  pagination: {style: page, param: page, size_param: per_page, size: 100, max_pages: 50}
+extract:
+  format: json
+  records: ""
+  key: id
+  kind: {value: OfficialNotice}
+  empty_message: gh_bog_notices received no news items from the Bank's API

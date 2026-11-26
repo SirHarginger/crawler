@@ -1,4 +1,8 @@
-version: gb-ofsi-fields-v1
+version: gb-ofsi-fields-v2
+# Rewritten 2026-08-28 against a real live capture of the current UK Sanctions List XML (6,334
+# real designations) -- the v1 file modeled the old, closed OFSI ConList.xml schema from
+# documentation only and matched zero real fields. Every path below is transcribed from that
+# real capture (see datasets/gb_ofsi/crawler.py's module docstring), not guessed.
 fields:
   $.UniqueID:
     expected_type: string
@@ -8,161 +12,561 @@ fields:
     mapping_destination: entity.id
     coverage: {min: 1.0, max: 1.0}
     safety_critical: true
-  $.Name1:
+  $.OFSIGroupID:
+    expected_type: string
+    cardinality: {min: 0, max: 1}
+    required: false
+    disposition: retained
+    reason: Publisher-native group identifier is retained for evidence; not every designation has one (e.g. some UN-sourced entries carry only a UNReferenceNumber).
+    coverage: {min: 0.0, max: 1.0}
+  $.UNReferenceNumber:
+    expected_type: string
+    cardinality: {min: 0, max: 1}
+    required: false
+    disposition: retained
+    reason: Cross-reference to the originating UN listing is retained for evidence.
+    coverage: {min: 0.0, max: 1.0}
+  $.LastUpdated:
     expected_type: string
     cardinality: {min: 1, max: 1}
     required: true
-    disposition: mapped
-    mapping_destination: name
+    disposition: retained
+    reason: Publisher last-updated date (DD/MM/YYYY) is retained and interpreted at Layer 1.5.
     coverage: {min: 1.0, max: 1.0}
-    safety_critical: true
-  $.Name2:
+  $.DateDesignated:
     expected_type: string
-    cardinality: {min: 0, max: 1}
-    required: false
-    disposition: mapped
-    mapping_destination: name
-    coverage: {min: 0.0, max: 1.0}
-  $.Name3:
-    expected_type: string
-    cardinality: {min: 0, max: 1}
-    required: false
-    disposition: mapped
-    mapping_destination: name
-    coverage: {min: 0.0, max: 1.0}
-  $.Name4:
-    expected_type: string
-    cardinality: {min: 0, max: 1}
-    required: false
-    disposition: mapped
-    mapping_destination: name
-    coverage: {min: 0.0, max: 1.0}
-  $.Name5:
-    expected_type: string
-    cardinality: {min: 0, max: 1}
-    required: false
-    disposition: mapped
-    mapping_destination: name
-    coverage: {min: 0.0, max: 1.0}
-  $.Name6:
-    expected_type: string
-    cardinality: {min: 0, max: 1}
-    required: false
-    disposition: mapped
-    mapping_destination: name
-    coverage: {min: 0.0, max: 1.0}
-  $.Gender:
-    expected_type: string
-    cardinality: {min: 0, max: 1}
-    required: false
+    cardinality: {min: 1, max: 1}
+    required: true
     disposition: retained
-    reason: Retained for evidence; enumeration not yet confirmed against live content.
-    coverage: {min: 0.0, max: 1.0}
-  $.DateOfBirth:
-    expected_type: string
-    cardinality: {min: 0, max: 1}
-    required: false
-    disposition: mapped
-    mapping_destination: birthDate
-    coverage: {min: 0.0, max: 1.0}
-  $.TownOfBirth:
-    expected_type: string
-    cardinality: {min: 0, max: 1}
-    required: false
-    disposition: retained
-    reason: Birth town has no safe general matching projection.
-    coverage: {min: 0.0, max: 1.0}
-  $.CountryOfBirth:
-    expected_type: string
-    cardinality: {min: 0, max: 1}
-    required: false
-    disposition: retained
-    reason: Birth country is retained without a safe general matching projection; nationality is sourced from the Nationality group instead.
-    coverage: {min: 0.0, max: 1.0}
-  $.Position:
-    expected_type: string
-    cardinality: {min: 0, max: 1}
-    required: false
-    disposition: retained
-    reason: Publisher role/position narrative has no safe general matching projection.
-    coverage: {min: 0.0, max: 1.0}
+    reason: Publisher designation date (DD/MM/YYYY, confirmed 100% real coverage 2026-08-28) is retained and interpreted at Layer 1.5.
+    coverage: {min: 1.0, max: 1.0}
   $.RegimeName:
     expected_type: string
-    cardinality: {min: 0, max: 1}
-    required: false
+    cardinality: {min: 1, max: 1}
+    required: true
     disposition: retained
-    reason: Source-specific regime/listing structure is retained at Layer 1 and interpreted at Layer 1.5.
-    coverage: {min: 0.0, max: 1.0}
+    reason: Source-specific regime/programme structure is retained at Layer 1 and interpreted at Layer 1.5.
+    coverage: {min: 1.0, max: 1.0}
     safety_critical: true
-  $.ListingDate:
-    expected_type: string
-    cardinality: {min: 0, max: 1}
-    required: false
-    disposition: retained
-    reason: Publisher listing date is retained for evidence and interpreted at Layer 1.5.
-    coverage: {min: 0.0, max: 1.0}
-  $.GroupTypeDescription:
+  $.IndividualEntityShip:
     expected_type: string
     cardinality: {min: 1, max: 1}
     required: true
-    known_values: [Individual, Entity]
+    known_values: [Individual, Entity, Ship]
     disposition: retained
     reason: Drives record kind and FtM schema selection; enforced in code before a record is even parsed.
     coverage: {min: 1.0, max: 1.0}
     safety_critical: true
-  $.Alias[].Name1:
+  $.DesignationSource:
+    expected_type: string
+    cardinality: {min: 0, max: 1}
+    required: false
+    disposition: retained
+    reason: Whether this listing originates from a UN or purely-UK designation is retained for evidence.
+    coverage: {min: 0.0, max: 1.0}
+  $.SanctionsImposed:
+    expected_type: string
+    cardinality: {min: 0, max: 1}
+    required: false
+    disposition: retained
+    reason: Pipe-delimited measure summary is retained; the structured SanctionsImposedIndicators bag below is the safe-to-parse form of the same fact.
+    coverage: {min: 0.0, max: 1.0}
+    safety_critical: true
+  $.OtherInformation:
+    expected_type: string
+    cardinality: {min: 0, max: 1}
+    required: false
+    disposition: retained
+    reason: Free-text narrative has no safe general matching projection.
+    coverage: {min: 0.0, max: 1.0}
+  $.UKStatementofReasons:
+    expected_type: string
+    cardinality: {min: 0, max: 1}
+    required: false
+    disposition: retained
+    reason: Free-text narrative has no safe general matching projection; often empty for UN-sourced entries.
+    coverage: {min: 0.0, max: 1.0}
+  # SanctionsImposedIndicators's children are flattened to individual leaf paths below (the
+  # field inventory always flattens fully -- a parent-level "object" rule does not suppress
+  # checking its children, confirmed the hard way when this was first tried as one rule and
+  # every real flag still quarantined as an unknown path). All 15 are the complete, real set
+  # confirmed across all 6,334 real designations in the live capture, not a guess.
+  $.SanctionsImposedIndicators.AssetFreeze:
+    expected_type: string
+    cardinality: {min: 0, max: 1}
+    required: false
+    disposition: retained
+    reason: Boolean-text measure flag, interpreted at Layer 1.5.
+    coverage: {min: 0.0, max: 1.0}
+    safety_critical: true
+  $.SanctionsImposedIndicators.ArmsEmbargo:
+    expected_type: string
+    cardinality: {min: 0, max: 1}
+    required: false
+    disposition: retained
+    reason: Boolean-text measure flag, interpreted at Layer 1.5.
+    coverage: {min: 0.0, max: 1.0}
+  $.SanctionsImposedIndicators.TargetedArmsEmbargo:
+    expected_type: string
+    cardinality: {min: 0, max: 1}
+    required: false
+    disposition: retained
+    reason: Boolean-text measure flag, interpreted at Layer 1.5.
+    coverage: {min: 0.0, max: 1.0}
+  $.SanctionsImposedIndicators.CharteringOfShips:
+    expected_type: string
+    cardinality: {min: 0, max: 1}
+    required: false
+    disposition: retained
+    reason: Boolean-text measure flag, interpreted at Layer 1.5.
+    coverage: {min: 0.0, max: 1.0}
+  $.SanctionsImposedIndicators.ClosureOfRepresentativeOffices:
+    expected_type: string
+    cardinality: {min: 0, max: 1}
+    required: false
+    disposition: retained
+    reason: Boolean-text measure flag, interpreted at Layer 1.5.
+    coverage: {min: 0.0, max: 1.0}
+  $.SanctionsImposedIndicators.CrewServicingOfShipsAndAircraft:
+    expected_type: string
+    cardinality: {min: 0, max: 1}
+    required: false
+    disposition: retained
+    reason: Boolean-text measure flag, interpreted at Layer 1.5.
+    coverage: {min: 0.0, max: 1.0}
+  $.SanctionsImposedIndicators.Deflag:
+    expected_type: string
+    cardinality: {min: 0, max: 1}
+    required: false
+    disposition: retained
+    reason: Boolean-text measure flag, interpreted at Layer 1.5.
+    coverage: {min: 0.0, max: 1.0}
+  $.SanctionsImposedIndicators.PreventionOfBusinessArrangements:
+    expected_type: string
+    cardinality: {min: 0, max: 1}
+    required: false
+    disposition: retained
+    reason: Boolean-text measure flag, interpreted at Layer 1.5.
+    coverage: {min: 0.0, max: 1.0}
+  $.SanctionsImposedIndicators.ProhibitionOfPortEntry:
+    expected_type: string
+    cardinality: {min: 0, max: 1}
+    required: false
+    disposition: retained
+    reason: Boolean-text measure flag, interpreted at Layer 1.5.
+    coverage: {min: 0.0, max: 1.0}
+  $.SanctionsImposedIndicators.TravelBan:
+    expected_type: string
+    cardinality: {min: 0, max: 1}
+    required: false
+    disposition: retained
+    reason: Boolean-text measure flag, interpreted at Layer 1.5.
+    coverage: {min: 0.0, max: 1.0}
+    safety_critical: true
+  $.SanctionsImposedIndicators.PreventionOfCharteringOfShips:
+    expected_type: string
+    cardinality: {min: 0, max: 1}
+    required: false
+    disposition: retained
+    reason: Boolean-text measure flag, interpreted at Layer 1.5.
+    coverage: {min: 0.0, max: 1.0}
+  $.SanctionsImposedIndicators.PreventionOfCharteringOfShipsAndAircraft:
+    expected_type: string
+    cardinality: {min: 0, max: 1}
+    required: false
+    disposition: retained
+    reason: Boolean-text measure flag, interpreted at Layer 1.5.
+    coverage: {min: 0.0, max: 1.0}
+  $.SanctionsImposedIndicators.TechnicalAssistanceRelatedToAircraft:
+    expected_type: string
+    cardinality: {min: 0, max: 1}
+    required: false
+    disposition: retained
+    reason: Boolean-text measure flag, interpreted at Layer 1.5.
+    coverage: {min: 0.0, max: 1.0}
+  $.SanctionsImposedIndicators.TrustServicesSanctions:
+    expected_type: string
+    cardinality: {min: 0, max: 1}
+    required: false
+    disposition: retained
+    reason: Boolean-text measure flag, interpreted at Layer 1.5.
+    coverage: {min: 0.0, max: 1.0}
+  $.SanctionsImposedIndicators.DirectorDisqualificationSanction:
+    expected_type: string
+    cardinality: {min: 0, max: 1}
+    required: false
+    disposition: retained
+    reason: Boolean-text measure flag, interpreted at Layer 1.5.
+    coverage: {min: 0.0, max: 1.0}
+
+  # -- Names / NonLatinNames / Titles --------------------------------------------------------
+  $.Names[].Name1:
     expected_type: string
     cardinality: {min: 0, max: 20}
     required: false
     disposition: mapped
-    mapping_destination: alias
+    mapping_destination: name
     coverage: {min: 0.0, max: 1.0}
-  $.Alias[].Name2:
+  $.Names[].Name2:
     expected_type: string
     cardinality: {min: 0, max: 20}
     required: false
     disposition: mapped
-    mapping_destination: alias
+    mapping_destination: name
     coverage: {min: 0.0, max: 1.0}
-  $.Alias[].Name6:
+  $.Names[].Name3:
     expected_type: string
     cardinality: {min: 0, max: 20}
     required: false
     disposition: mapped
-    mapping_destination: alias
+    mapping_destination: name
     coverage: {min: 0.0, max: 1.0}
-  $.Address[].AddressLine1:
+  $.Names[].Name4:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: mapped
+    mapping_destination: name
+    coverage: {min: 0.0, max: 1.0}
+  $.Names[].Name5:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: mapped
+    mapping_destination: name
+    coverage: {min: 0.0, max: 1.0}
+  $.Names[].Name6:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: mapped
+    mapping_destination: name
+    # Real coverage confirmed 2026-08-28 against the live capture: 30 of 15,678 real Name
+    # entries (0.19%) have no Name6 -- not required, coverage floor set just under the real
+    # observed rate rather than a naive 1.0 that would quarantine on this real gap.
+    coverage: {min: 0.99, max: 1.0}
+  $.Names[].NameType:
+    expected_type: string
+    # max was 20 (an unconfirmed guess) until 2026-08-28: the real live capture's most heavily
+    # aliased entity carries 144 recorded names -- raised with headroom above the real observed
+    # maximum, matching the same real finding for us_ofac_sdn's akaList (see that dataset's
+    # fields.yml).
+    cardinality: {min: 0, max: 200}
+    required: true
+    # Real, observed case-inconsistent values (2026-08-28 live capture) -- normalized
+    # case-insensitively by the engine's normalizer, not by constraining the raw values here.
+    known_values: ["Primary Name", "Primary name", "Primary Name Variation", "Primary name variation", Alias, ALias]
+    disposition: retained
+    reason: Distinguishes the primary/publisher name from an alias/variation; interpreted at Layer 1.5.
+    coverage: {min: 1.0, max: 1.0}
+    safety_critical: true
+  $.Names[].AliasStrength:
+    expected_type: string
+    cardinality: {min: 0, max: 200}
+    required: false
+    disposition: retained
+    reason: Alias quality qualifier (2026-08-28, confirmed against the real live capture, e.g. "Good quality a.k.a") is retained alongside each source-native alias, only present on some Alias-type names.
+    coverage: {min: 0.0, max: 1.0}
+  $.NonLatinNames[].NameNonLatinScript:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Native-script name has no safe general matching projection at this layer.
+    coverage: {min: 0.0, max: 1.0}
+  $.NonLatinNames[].NonLatinScriptType:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Script identifier (e.g. Cyrillic) is retained for evidence; not every entry carries one.
+    coverage: {min: 0.0, max: 1.0}
+  $.NonLatinNames[].NonLatinScriptLanguage:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Language identifier is retained for evidence; not every entry carries one.
+    coverage: {min: 0.0, max: 1.0}
+  $.Titles[]:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Honorific/role title has no safe general matching projection.
+    coverage: {min: 0.0, max: 1.0}
+
+  # -- Addresses / contact details ------------------------------------------------------------
+  $.Addresses[].AddressLine1:
     expected_type: string
     cardinality: {min: 0, max: 20}
     required: false
     disposition: mapped
     mapping_destination: address
     coverage: {min: 0.0, max: 1.0}
-  $.Address[].AddressLine2:
+  $.Addresses[].AddressLine2:
     expected_type: string
     cardinality: {min: 0, max: 20}
     required: false
     disposition: retained
-    reason: Secondary address line has no safe general matching projection.
+    reason: Additional address line has no safe general matching projection.
     coverage: {min: 0.0, max: 1.0}
-  $.Address[].PostCode:
+  $.Addresses[].AddressLine3:
     expected_type: string
     cardinality: {min: 0, max: 20}
     required: false
     disposition: retained
-    reason: Postal code is retained without a safe general matching projection.
+    reason: Additional address line has no safe general matching projection.
     coverage: {min: 0.0, max: 1.0}
-  $.Address[].Country:
+  $.Addresses[].AddressLine4:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Additional address line has no safe general matching projection.
+    coverage: {min: 0.0, max: 1.0}
+  $.Addresses[].AddressLine5:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Additional address line has no safe general matching projection.
+    coverage: {min: 0.0, max: 1.0}
+  $.Addresses[].AddressLine6:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: mapped
+    mapping_destination: address
+    reason: Real capture shows AddressLine6 used as a city/locality line, same role as Names[].Name6.
+    coverage: {min: 0.0, max: 1.0}
+  $.Addresses[].AddressPostalCode:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Postal code has no safe general matching projection.
+    coverage: {min: 0.0, max: 1.0}
+  $.Addresses[].AddressCountry:
     expected_type: string
     cardinality: {min: 0, max: 20}
     required: false
     disposition: mapped
     mapping_destination: country
     coverage: {min: 0.0, max: 1.0}
-  $.Nationality[]:
+  $.PhoneNumbers[]:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Contact detail has no safe general matching projection.
+    coverage: {min: 0.0, max: 1.0}
+  $.Websites[]:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Contact detail has no safe general matching projection.
+    coverage: {min: 0.0, max: 1.0}
+  $.EmailAddresses[]:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Contact detail has no safe general matching projection.
+    coverage: {min: 0.0, max: 1.0}
+
+  # -- IndividualDetails (record_kinds: Individual only) ---------------------------------------
+  $.IndividualDetails[].DOBs[]:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: mapped
+    mapping_destination: birthDate
+    reason: Real capture shows multiple approximate DOBs on one record (e.g. 10 candidate years) -- never a single confirmed value; interpreted at Layer 1.5.
+    coverage: {min: 0.0, max: 1.0}
+    record_kinds: [Individual]
+  $.IndividualDetails[].Genders[]:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Retained for evidence; enumeration not yet confirmed against live content.
+    coverage: {min: 0.0, max: 1.0}
+    record_kinds: [Individual]
+  $.IndividualDetails[].Nationalities[]:
     expected_type: string
     cardinality: {min: 0, max: 20}
     required: false
     disposition: mapped
     mapping_destination: nationality
     coverage: {min: 0.0, max: 1.0}
+    record_kinds: [Individual]
+  $.IndividualDetails[].Positions[]:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Publisher role/position narrative has no safe general matching projection.
+    coverage: {min: 0.0, max: 1.0}
+    record_kinds: [Individual]
+  $.IndividualDetails[].NationalIdentifierDetails[].NationalIdentifierNumber:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Strong identifier value is evidence-relevant but not yet mapped into the matching projection, pending calibration.
+    coverage: {min: 0.0, max: 1.0}
+    safety_critical: true
+    record_kinds: [Individual]
+  $.IndividualDetails[].NationalIdentifierDetails[].NationalIdentifierAdditionalInformation:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Free-text qualifier for the identifier above has no safe general matching projection.
+    coverage: {min: 0.0, max: 1.0}
+    record_kinds: [Individual]
+  $.IndividualDetails[].PassportDetails[].PassportNumber:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Strong identifier value is evidence-relevant but not yet mapped into the matching projection, pending calibration.
+    coverage: {min: 0.0, max: 1.0}
+    safety_critical: true
+    record_kinds: [Individual]
+  $.IndividualDetails[].PassportDetails[].PassportAdditionalInformation:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Free-text qualifier for the passport above has no safe general matching projection.
+    coverage: {min: 0.0, max: 1.0}
+    record_kinds: [Individual]
+  $.IndividualDetails[].BirthDetails[].TownOfBirth:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Birth town has no safe general matching projection.
+    coverage: {min: 0.0, max: 1.0}
+    record_kinds: [Individual]
+  $.IndividualDetails[].BirthDetails[].CountryOfBirth:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Birth country is retained without a safe general matching projection; nationality is sourced from Nationalities instead.
+    coverage: {min: 0.0, max: 1.0}
+    record_kinds: [Individual]
+
+  # -- EntityDetails (record_kinds: Entity only) -----------------------------------------------
+  $.EntityDetails[].TypeOfEntities[]:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Free-text entity-type description has no safe general matching projection.
+    coverage: {min: 0.0, max: 1.0}
+    record_kinds: [Entity]
+  $.EntityDetails[].BusinessRegistrationNumbers[]:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: "Real capture shows this as free text sometimes carrying multiple jurisdictions' registration numbers in one string (e.g. a Belarus UNN/INN plus a Russia registration number together) -- not yet mapped into the matching projection, pending calibration."
+    coverage: {min: 0.0, max: 1.0}
+    safety_critical: true
+    record_kinds: [Entity]
+  $.EntityDetails[].ParentCompanies[]:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Free-text relationship reference has no safe general matching projection.
+    coverage: {min: 0.0, max: 1.0}
+    record_kinds: [Entity]
+  $.EntityDetails[].Subsidiaries[]:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Free-text relationship reference has no safe general matching projection.
+    coverage: {min: 0.0, max: 1.0}
+    record_kinds: [Entity]
+
+  # -- ShipDetails (record_kinds: Ship only) ---------------------------------------------------
+  $.ShipDetails[].IMONumbers[]:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Strong vessel identifier is evidence-relevant but has no Person/Organization matching projection at this layer.
+    coverage: {min: 0.0, max: 1.0}
+    safety_critical: true
+    record_kinds: [Ship]
+  $.ShipDetails[].CurrentOwnerOperators[]:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Free-text owner/operator name has no safe general matching projection at this layer.
+    coverage: {min: 0.0, max: 1.0}
+    record_kinds: [Ship]
+  $.ShipDetails[].PreviousOwnerOperators[]:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Free-text owner/operator name has no safe general matching projection at this layer.
+    coverage: {min: 0.0, max: 1.0}
+    record_kinds: [Ship]
+  $.ShipDetails[].CurrentBelievedFlagOfShips[]:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Flag state is evidence-relevant but has no Person/Organization matching projection at this layer.
+    coverage: {min: 0.0, max: 1.0}
+    record_kinds: [Ship]
+  $.ShipDetails[].PreviousFlags[]:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Historical flag state is retained for evidence.
+    coverage: {min: 0.0, max: 1.0}
+    record_kinds: [Ship]
+  $.ShipDetails[].TypeOfShipDetails[]:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Free-text ship-type description has no safe general matching projection.
+    coverage: {min: 0.0, max: 1.0}
+    record_kinds: [Ship]
+  $.ShipDetails[].TonnageOfShipDetails[]:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Tonnage is evidence-relevant but has no Person/Organization matching projection at this layer.
+    coverage: {min: 0.0, max: 1.0}
+    record_kinds: [Ship]
+  $.ShipDetails[].LengthOfShipDetails[]:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Length is evidence-relevant but has no Person/Organization matching projection at this layer.
+    coverage: {min: 0.0, max: 1.0}
+    record_kinds: [Ship]
+  $.ShipDetails[].YearsBuilt[]:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Build year is retained for evidence.
+    coverage: {min: 0.0, max: 1.0}
+    record_kinds: [Ship]

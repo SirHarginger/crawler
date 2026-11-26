@@ -1,0 +1,122 @@
+[
+ {
+  "id": 900001,
+  "type": "post",
+  "status": "publish",
+  "format": "standard",
+  "date_gmt": "2099-03-02T09:15:00",
+  "modified_gmt": "2099-03-02T09:15:01",
+  "slug": "synthetic-minister-commissions-water-project",
+  "link": "https://ghanaiantimes.com.gh/synthetic-minister-commissions-water-project/",
+  "guid": {
+   "rendered": "https://ghanaiantimes.com.gh/?p=900001"
+  },
+  "title": {
+   "rendered": "Synthetic Minister commissions placeholder water project"
+  },
+  "excerpt": {
+   "rendered": "<p>A one-sentence synthetic excerpt [&hellip;]</p>"
+  },
+  "content": {
+   "rendered": "<p class=\"wp-block-paragraph\">Synthetic Minister has commissioned a placeholder water project in Faketown, describing it as a boost for rural services.</p>\n\n\n\n<p class=\"wp-block-paragraph\">The project, funded by a placeholder grant, will serve 12 communities, the Minister said on Monday, March 2, 2099.</p>\n\n\n\n<p class=\"wp-block-paragraph\">&ldquo;This is a placeholder programme and nothing here describes a real person,&rdquo; he added.</p>\n\n\n\n<p class=\"wp-block-paragraph\">By: Ama Synthetic</p>\n\n\n\n<p class=\"wp-block-paragraph\"></p>\n"
+  },
+  "_embedded": {
+   "author": [
+    {
+     "id": 7,
+     "name": "Admin1",
+     "slug": "admin1"
+    }
+   ],
+   "wp:featuredmedia": [
+    {
+     "source_url": "https://ghanaiantimes.com.gh/wp-content/uploads/2099/03/water.jpeg",
+     "media_type": "image",
+     "mime_type": "image/jpeg"
+    }
+   ],
+   "wp:term": [
+    [
+     {
+      "taxonomy": "category",
+      "name": "News"
+     },
+     {
+      "taxonomy": "category",
+      "name": "Hot!"
+     }
+    ],
+    [
+     {
+      "taxonomy": "post_tag",
+      "name": "Faketown"
+     },
+     {
+      "taxonomy": "post_tag",
+      "name": "Water"
+     }
+    ]
+   ]
+  }
+ },
+ {
+  "id": 900099,
+  "type": "post",
+  "status": "publish",
+  "format": "standard",
+  "date_gmt": "2099-03-02T09:15:00",
+  "modified_gmt": "2099-03-02T09:15:01",
+  "slug": "synthetic-minister-commissions-water-project",
+  "link": "https://ghanaiantimes.com.gh/synthetic-minister-commissions-water-project/",
+  "guid": {
+   "rendered": "https://ghanaiantimes.com.gh/?p=900001"
+  },
+  "title": {
+   "rendered": "Same link, later id"
+  },
+  "excerpt": {
+   "rendered": "<p>A one-sentence synthetic excerpt [&hellip;]</p>"
+  },
+  "content": {
+   "rendered": "<p class=\"wp-block-paragraph\">Synthetic Minister has commissioned a placeholder water project in Faketown, describing it as a boost for rural services.</p>\n\n\n\n<p class=\"wp-block-paragraph\">The project, funded by a placeholder grant, will serve 12 communities, the Minister said on Monday, March 2, 2099.</p>\n\n\n\n<p class=\"wp-block-paragraph\">&ldquo;This is a placeholder programme and nothing here describes a real person,&rdquo; he added.</p>\n\n\n\n<p class=\"wp-block-paragraph\">By: Ama Synthetic</p>\n\n\n\n<p class=\"wp-block-paragraph\"></p>\n"
+  },
+  "_embedded": {
+   "author": [
+    {
+     "id": 7,
+     "name": "Admin1",
+     "slug": "admin1"
+    }
+   ],
+   "wp:featuredmedia": [
+    {
+     "source_url": "https://ghanaiantimes.com.gh/wp-content/uploads/2099/03/water.jpeg",
+     "media_type": "image",
+     "mime_type": "image/jpeg"
+    }
+   ],
+   "wp:term": [
+    [
+     {
+      "taxonomy": "category",
+      "name": "News"
+     },
+     {
+      "taxonomy": "category",
+      "name": "Hot!"
+     }
+    ],
+    [
+     {
+      "taxonomy": "post_tag",
+      "name": "Faketown"
+     },
+     {
+      "taxonomy": "post_tag",
+      "name": "Water"
+     }
+    ]
+   ]
+  }
+ }
+]

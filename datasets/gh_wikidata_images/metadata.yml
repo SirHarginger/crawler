@@ -1,0 +1,34 @@
+key: gh_wikidata_images
+name: Wikimedia Commons -- photographs and logos for Ghana public-office records
+publisher: Wikimedia Commons (Wikimedia Foundation)
+jurisdiction: gh
+category: public_office
+authority_tier: OPEN_DATA
+official: false
+legal_basis: informational
+distribution_restriction: public
+redistribution_basis: >-
+  Each image is published on Wikimedia Commons under its own free licence (CC BY, CC BY-SA, CC0
+  or public domain, as Commons states on the file page); the licence, its URL and the author are
+  recorded with every image and an image whose page states no licence is not published.
+  Thumbnails come from upload.wikimedia.org, whose robots.txt disallows only
+  /wikipedia/commons/archive/ (checked 2026-10-15 and re-checked by every run); licence and
+  author come from the Commons file description page (/wiki/File:..., not disallowed).
+dataset_scope: >-
+  The photograph (Wikidata P18) of each person and the logo (P154) of each institution that the
+  latest gh_wikidata_offices release names, attached only through that Wikidata item -- never
+  found by searching for a name. Incremental: a file an earlier release delivered is not fetched
+  again until Wikidata names a different file.
+connector_type: custom
+# Ghana time (src/screening_crawler/scheduling.py): hundreds of requests a run, so only
+# in Ghana's night, when the publisher's servers are quiet.
+schedule: {check_every: 7d, window: "00:00-05:00"}
+priority: 96
+enabled: true
+change_detection: content_hash
+freshness_slo_hours: 336
+anomaly_threshold: 1.0
+request_pacing_seconds: 0.6
+parser_version: gh-wikidata-images-v1
+base_url: https://upload.wikimedia.org/robots.txt
+expected_content_type: image/jpeg

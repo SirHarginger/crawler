@@ -1,0 +1,136 @@
+version: gh-citi-news-fields-v1
+# Every path here is exactly what this connector emits from Citi Newsroom's WordPress REST API
+# (GET /wp-json/wp/v2/posts?_embed=1) -- transcribed faithfully, no field padded with a null
+# the API does not provide. Unlike gh_gna_news / gh_graphic_news this connector emits ONE
+# record kind:
+#
+#   NewsArticle -- the shared media NewsArticle payload the engine's ingest_news_release
+#     consumes, identical in shape to gh-gna-news-fields-v1's, including `modified_at` (Citi's
+#     REST `modified_gmt`, which the API always exposes -- like GNA, unlike MyJoy/Graphic).
+#     There is no NewsArticleRef kind and no `discovery_rank`: the REST response already
+#     carries every article's full body, so acquisition is single-phase and needs no
+#     next-run targeting hint.
+#
+# `content_hash` is not a native field: SourceRecord.content_sha256 already hashes the whole
+# native payload (surfaced as RawRecord.content_hash). See docs/media-source-citi.md.
+fields:
+  $.canonical_url:
+    expected_type: string
+    cardinality: {min: 1, max: 1}
+    required: true
+    disposition: retained
+    reason: >-
+      The article's identity key for this connector (publisher_native_key) and the basis for
+      cross-run duplicate/change detection. Taken from the WordPress `link` field (Citi's
+      canonical dated permalink, always with a trailing slash and matching the page's own
+      <link rel=canonical>); only scheme/host lowercased, query/fragment dropped, trailing
+      slash re-added if absent -- see docs/media-source-citi.md's "Canonical URL".
+    coverage: {min: 1.0, max: 1.0}
+    safety_critical: true
+  $.headline:
+    expected_type: string
+    cardinality: {min: 1, max: 1}
+    required: true
+    disposition: retained
+    reason: Publisher-stated article title, verbatim -- WordPress `title.rendered`, markup stripped.
+    coverage: {min: 1.0, max: 1.0}
+  $.discovered_url:
+    expected_type: string
+    cardinality: {min: 1, max: 1}
+    required: true
+    disposition: retained
+    reason: The REST endpoint URL this connector actually requested, retained for provenance.
+    coverage: {min: 1.0, max: 1.0}
+  $.source_native_id:
+    expected_type: string
+    cardinality: {min: 1, max: 1}
+    required: true
+    disposition: retained
+    reason: >-
+      WordPress numeric post id (`id`), as a string -- a stable publisher-native identifier
+      that survives a slug/permalink edit. Falls back to the canonical URL only if the API
+      omits `id` (it never does).
+    coverage: {min: 1.0, max: 1.0}
+  $.published_at:
+    expected_type: string
+    cardinality: {min: 1, max: 1}
+    required: true
+    disposition: retained
+    reason: >-
+      WordPress `date_gmt` (UTC), parsed to UTC ISO 8601; never invented when the API omits it
+      (such a post is skipped, not defaulted).
+    coverage: {min: 1.0, max: 1.0}
+  $.modified_at:
+    expected_type: string
+    cardinality: {min: 0, max: 1}
+    required: false
+    disposition: retained
+    reason: >-
+      WordPress `modified_gmt` (UTC), parsed to UTC ISO 8601, and only when it actually differs
+      from `date_gmt` (an unedited post has them equal). Citi's REST API always exposes this;
+      MyJoy's RSS feed and Graphic's article pages do not, so this field is present here and in
+      gh-gna-news-fields-v1 but absent from gh-myjoyonline / gh-graphic. Retained for
+      provenance -- the engine's version detection keys on the crawler content_hash, not this.
+    coverage: {min: 0.0, max: 1.0}
+  $.article_text:
+    expected_type: string
+    cardinality: {min: 1, max: 1}
+    required: true
+    disposition: retained
+    reason: >-
+      WordPress `content.rendered`, HTML markup stripped to plain paragraph-joined text with
+      the theme's in-body chrome removed first (wp-embedded-content blockquote/iframe cards and
+      a trailing "Read Also:" internal-link promo) -- acquisition-level normalization only,
+      never summarized or rewritten. See docs/media-source-citi.md's "Content normalization".
+    coverage: {min: 1.0, max: 1.0}
+  $.language:
+    expected_type: string
+    cardinality: {min: 1, max: 1}
+    required: true
+    disposition: retained
+    reason: >-
+      Constant "en": citinewsroom.com is an English-language site and the REST post object
+      carries no per-post language field.
+    coverage: {min: 1.0, max: 1.0}
+  $.authors[]:
+    expected_type: string
+    cardinality: {min: 0, max: 5}
+    required: false
+    disposition: retained
+    reason: >-
+      The primary byline name from `_embedded.author[0].name`; generic house bylines
+      ("Citinewsroom", "Web Manager") are dropped rather than stored as a person. Co-Authors
+      Plus `coauthors` term ids are not resolved -- kept as a list without inventing
+      multi-author splitting.
+    coverage: {min: 0.0, max: 1.0}
+  $.tags[]:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: >-
+      The post's own `post_tag` term names from `_embedded['wp:term']`, verbatim. The
+      layout-only `category` terms (Featured / Slider / Top Stories) are deliberately excluded
+      -- they are not a topical taxonomy. Lands in `tags[]` because that is the field the
+      engine's ingest_news_release reads.
+    coverage: {min: 0.0, max: 1.0}
+  $.lead_image_url:
+    expected_type: string
+    cardinality: {min: 0, max: 1}
+    required: false
+    disposition: retained
+    reason: >-
+      The featured-image URL from `_embedded['wp:featuredmedia'][0].source_url`. Metadata only,
+      by deliberate scope decision (this milestone stops at the crawler's RawRecord contract)
+      -- no image bytes are downloaded.
+    coverage: {min: 0.0, max: 1.0}
+  $.image_urls[]:
+    expected_type: string
+    cardinality: {min: 0, max: 10}
+    required: false
+    disposition: retained
+    reason: >-
+      The featured image followed by any in-body <img> whose src is under
+      citinewsroom.com/wp-content/uploads/ , de-duplicated, capped at 10. Metadata only, same
+      scope decision as lead_image_url.
+    coverage: {min: 0.0, max: 1.0}

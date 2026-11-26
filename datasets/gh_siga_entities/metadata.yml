@@ -1,0 +1,41 @@
+key: gh_siga_entities
+name: SIGA -- Specified Entities Directory (state enterprises and their chief executives)
+publisher: State Interests and Governance Authority (SIGA)
+jurisdiction: gh
+category: public_office
+authority_tier: AUTHORITATIVE
+official: true
+legal_basis: informational
+distribution_restriction: public
+redistribution_basis: >-
+  The State Interests and Governance Authority's own official website (https://siga.gov.gh/).
+  SIGA is the statutory body (State Interests and Governance Authority Act, 2019 (Act 990)) that
+  oversees Ghana's specified entities, so its directory is the official statement of which
+  entities it oversees and who leads each. robots.txt (fetched 2026-10-24) disallows only
+  /wp-admin/ (admin-ajax allowed) and points to the WordPress sitemap this connector reads; no
+  AI-bot block or content-signal directive.
+dataset_scope: >-
+  The Specified Entities Directory: every entity in SIGA's entity sitemap (about 80 on
+  2026-10-24 -- state-owned enterprises (SOE), joint-venture companies (JVC) and other state
+  entities (OSE)), each page's name, chief executive, sector, entity type and website. The
+  directory states the CURRENT chief executive only, with no appointment or departure dates and
+  no board membership. It is not a history: a chief executive who disappears from a later fetch
+  is a change SIGA published, never a recorded end date. Joint-venture companies include banks in
+  which the state holds only a minority stake; whether a chief executive's role is a PEP role is
+  the screening engine's decision, not this source's.
+connector_type: html
+# Ghana time (src/screening_crawler/scheduling.py): hundreds of requests a run, so only
+# in Ghana's night, when the publisher's servers are quiet.
+schedule: {check_every: 7d, window: "00:00-05:00"}
+priority: 95
+enabled: true
+change_detection: content_hash
+freshness_slo_hours: 336
+# Discovery-to-pages transitions and real directory edits move counts; a broken page structure
+# is caught by validate_source rather than this ratio.
+anomaly_threshold: 0.5
+# ~80 entity pages per run: paced against a government site rather than fired back-to-back.
+request_pacing_seconds: 1.0
+parser_version: gh-siga-entities-html-v1
+base_url: https://siga.gov.gh/wp-sitemap-posts-entity-1.xml
+expected_content_type: application/xml

@@ -1,6 +1,6 @@
 # Public and private data boundary
 
-The public repository contains code, schemas, configuration contracts, and synthetic fixtures. It must never contain captured publisher output, generated NDJSON or FollowTheMoney files, release bundles, real Ghana PEP output, restricted advisories, manually received documents, OCR/transcriptions from restricted material, tenant data, credentials, or personal data in examples and logs.
+The public repository contains code, schemas, configuration contracts, and synthetic fixtures. It must never contain captured publisher output, generated NDJSON or release files, release bundles, real Ghana PEP output, restricted advisories, manually received documents, OCR/transcriptions from restricted material, tenant data, credentials, or personal data in examples and logs.
 
 Controls are layered:
 

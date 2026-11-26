@@ -14,6 +14,7 @@ should need to before it can run against a real publisher.
 from __future__ import annotations
 
 import email.message
+import random
 import time
 import urllib.error
 import urllib.request
@@ -24,8 +25,9 @@ from typing import Any
 
 from . import __version__
 from .acquisition import FetchRequest, FetchResponse
-from .errors import FetchError
+from .errors import FetchError, NameNotResolved
 from .model import RedirectHop
+from .traffic import HostGate, is_name_failure
 
 _TRANSIENT_STATUSES = frozenset({429, 500, 502, 503, 504})
 
@@ -87,12 +89,26 @@ class HttpFetchTransport:
     max_retries: int = 3
     backoff_seconds: float = 1.0
     max_response_bytes: int = 200 * 1024 * 1024
+    # Politeness pacing for sources whose request volume genuinely warrants it (e.g.
+    # gh_parliament's per-member profile/portrait fetches): a random 0..jitter_seconds delay
+    # before each fetch. Zero for every source that hasn't opted in via
+    # `SourceConfig.request_pacing_seconds` -- no behavior change for existing single-request
+    # or few-request sources.
+    jitter_seconds: float = 0.0
     user_agent: str = f"screening-crawler/{__version__}"
     sleep: Callable[[float], None] = time.sleep
+    # traffic.HostGate: per-website pace, robots.txt, back-off and the crawler's identity
+    # (docs/decisions/collectors-from-configuration.md). Every attempt passes through it; a
+    # paused or disallowed website raises a FetchError subclass, which is never retried here.
+    gate: HostGate | None = None
 
     def fetch(self, request: FetchRequest) -> FetchResponse:
+        if self.jitter_seconds > 0:
+            self.sleep(random.uniform(0, self.jitter_seconds))
         last_error: Exception | None = None
         for attempt in range(1, self.max_retries + 1):
+            if self.gate is not None:
+                self.gate.before_request(request.url)
             try:
                 return self._attempt(request)
             except _TransientFetchFailure as exc:
@@ -107,23 +123,33 @@ class HttpFetchTransport:
     def _attempt(self, request: FetchRequest) -> FetchResponse:
         redirect_handler = _RecordingRedirectHandler()
         opener = urllib.request.build_opener(redirect_handler, _PassThroughNotModifiedHandler())
-        headers = {"User-Agent": self.user_agent, **request.headers}
+        user_agent = self.gate.user_agent if self.gate is not None else self.user_agent
+        headers = {"User-Agent": user_agent, **request.headers}
         req = urllib.request.Request(request.url, headers=headers, method="GET")
         try:
             response = opener.open(req, timeout=self.timeout)
         except urllib.error.HTTPError as exc:
+            if self.gate is not None:
+                self.gate.after_response(request.url, exc.code, dict((exc.headers or {}).items()))
             if exc.code in _TRANSIENT_STATUSES:
                 raise _TransientFetchFailure(f"HTTP {exc.code}") from exc
             raise FetchError(
                 f"HTTP {exc.code} fetching {request.url}: {exc.reason}"
             ) from exc
         except (urllib.error.URLError, TimeoutError) as exc:
+            if is_name_failure(exc):
+                # Our DNS or network, not the website: never counted against it, not retried.
+                raise NameNotResolved(f"could not look up {request.url}: {exc}") from exc
+            if self.gate is not None:
+                self.gate.after_failure(request.url, str(exc))
             raise _TransientFetchFailure(str(exc)) from exc
 
         with response:
             status = response.status
             body = self._read_bounded(response, request.url)
             response_headers = dict(response.headers.items())
+        if self.gate is not None:
+            self.gate.after_response(request.url, status, response_headers)
 
         return FetchResponse(
             request_url=request.url,

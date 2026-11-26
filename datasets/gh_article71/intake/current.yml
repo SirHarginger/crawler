@@ -1,49 +1,498 @@
-# PLACEHOLDER -- EMPTY. No real, reviewed data on Article 71 office holders
-# has been provided to this repository.
+# Real, cited entries staged for human dual review -- NOT self-published.
 #
-# Fabricating entries about real Article 71 office holders -- several of
-# whom hold Ghana's most senior constitutional offices -- without a
-# genuine, dual-reviewed citation would be exactly the defamation risk the
-# system documentation warns against: "an assertion we cannot evidence is
-# a defamation claim we cannot defend" (system documentation, section 4.7).
-# This file is intentionally empty.
+# Every entry below is `state: EVIDENCED`, never `state: PUBLISHED`. The parser
+# (crawler.py::GhArticle71IntakeParserV1) only ever attempts the DRAFT -> EVIDENCED ->
+# REVIEWED -> PUBLISHED transition (and its `reviewed_by != asserted_by` safety check) for
+# entries the file itself already marks `state: PUBLISHED`; anything else is silently excluded
+# from every release, exactly as documented below and in crawler.py's own module docstring.
 #
-# To populate it: for each office holder, add one entry under `assertions`
-# with the fields documented in fields.yml, citing a specific public-record
-# source document (e.g. an official Gazette notice, Judicial Service
-# announcement, or Electoral Commission appointment record) and naming both
-# the person who transcribed it (asserted_by) and the different person who
-# independently verified it (reviewed_by) -- the parser refuses to publish
-# an entry where these are the same person.
+# This was populated by an AI coding session (Claude, screening-engine repo, 2026-09-01) that
+# fetched and verified the raw HTML of the cited official pages directly (byte-for-byte, not a
+# paraphrased/summarized reading) before transcribing anything here. That is real evidence
+# work, but it is NOT independent human dual review -- `asserted_by` and `reviewed_by` cannot
+# honestly be two different people when only one session did the looking. A human must actually
+# open the cited URL, compare it against `supporting_passage_or_region` below, and then flip the
+# entry to `reviewed_by: <their name>` / `state: REVIEWED` (and a second action to `PUBLISHED`)
+# before any of this reaches a release or the live PEP dataset. Until then this file is staged,
+# defensible, real-source material -- not yet a published PEP fact.
 #
-# Only entries with state: PUBLISHED are ever built into a release (see
-# screening_crawler.pipeline.process_pep_snapshot and
-# `screening-crawler build-pep-release gh_article71`). DRAFT / EVIDENCED /
-# REVIEWED entries may still live in this file while awaiting review; they
-# are simply excluded from a release until they reach PUBLISHED -- not
-# discarded, just not yet ready.
-#
-# Example shape of one entry (not a real person -- delete before adding
-# real data):
-#
-# assertions:
-#   - subject_key: "gh-article71-<registry-id>"
-#     assertion_kind: occupancy
-#     source_document_id: "<gazette or announcement document ID>"
-#     source_url_or_receipt: "<https URL, or manual-receipt:<reference> for a physical document>"
-#     retrieval_timestamp: "2024-01-01T00:00:00+00:00"
-#     locator: "<page/section/row within the source document>"
-#     supporting_passage_or_region: "<the specific passage or region evidencing the claim>"
-#     asserted_by: "<transcriber>"
-#     reviewed_by: "<independent reviewer, must differ from asserted_by>"
-#     state: PUBLISHED
-#     valid_from: "2024"
-#     valid_to: null
-#     precision: year
-#     role_classification: pep
-#     person_native_key: "<stable key for this person>"
-#     published_name: "<name as published by the source>"
-#     position_native_key: "<stable key for this office>"
-#     published_position: "<office name, e.g. Chief Justice of Ghana>"
+# Coverage note (see docs/ghana-pep-coverage.md in screening-engine for the full matrix): this
+# is Chief Justice succession (Article 71 judicial branch) only, not the full Article 71 office
+# set (President/VP/Ministers/Speaker/Council of State remain BLOCKED/unresearched -- no single
+# structured official source was found for those this session). Two real, distinct pages were
+# used:
+#   1. https://judicial.gov.gh/index.php/about-the-judiciary/history/list-of-chief-justices --
+#      a historical NAME/PERIOD table. Verified by raw fetch: the table itself contains exactly
+#      24 rows and stops at row 24 ("Georgina Theodora Wood", "2007-2017") -- it is NOT
+#      maintained to the present day. Only rows overlapping the 1980-present window (rows 18-24)
+#      are transcribed below; rows 1-17 (1876-1977) are outside this project's requested window
+#      and were not transcribed. There is a real, undocumented gap between Wood's listed end
+#      (2017) and the next verified entry below (Baffoe-Bonnie, current) -- the actual
+#      2017-2025 Chief Justices are NOT included here because they do not appear in this page's
+#      raw table; a secondary web-search surfaced plausible names (Akuffo, Yeboah, Torkornoo) but
+#      those were never confirmed against this or any other raw-fetched primary source in this
+#      session, so per this project's own rule they are omitted rather than asserted from an
+#      unverified source. This gap is a real, open research item, not an oversight.
+#   2. https://judicial.gov.gh/index.php/about-the-judiciary/judges-and-magistrates/supremecourt-judges --
+#      the CURRENT Supreme Court bench, a numbered list, no per-justice date given at all. Every
+#      entry sourced from this page uses valid_from: null, valid_to: null, precision: unknown --
+#      the source only asserts "currently holds this office", never a start date; inventing one
+#      would violate this project's own "never fabricate exact dates" rule.
 version: gh-article71-intake-v1
-assertions: []
+assertions:
+  # --- Historical Chief Justices (judicial.gov.gh "List of Chief Justices" table, rows 18-24 --
+  # the rows whose term overlaps the 1980-present window) ---
+  - subject_key: "gh-article71-chief-justice-fk-apaloo"
+    assertion_kind: occupancy
+    source_document_id: "judicial.gov.gh-list-of-chief-justices"
+    source_url_or_receipt: "https://judicial.gov.gh/index.php/about-the-judiciary/history/list-of-chief-justices"
+    retrieval_timestamp: "2026-09-01T00:00:00+00:00"
+    locator: "table row 18 (NAME/PERIOD table)"
+    supporting_passage_or_region: "18. F.K. Apaloo, Esq. | 1977-1986"
+    asserted_by: "claude-code-session-2026-09-01"
+    reviewed_by: "PENDING_HUMAN_REVIEW"
+    state: EVIDENCED
+    valid_from: "1977"
+    valid_to: "1986"
+    precision: year
+    role_classification: pep
+    person_native_key: "gh-cj-fk-apaloo"
+    published_name: "F.K. Apaloo, Esq."
+    position_native_key: "gh-article71-chief-justice"
+    published_position: "Chief Justice of Ghana"
+  - subject_key: "gh-article71-chief-justice-enp-sowah"
+    assertion_kind: occupancy
+    source_document_id: "judicial.gov.gh-list-of-chief-justices"
+    source_url_or_receipt: "https://judicial.gov.gh/index.php/about-the-judiciary/history/list-of-chief-justices"
+    retrieval_timestamp: "2026-09-01T00:00:00+00:00"
+    locator: "table row 19 (NAME/PERIOD table)"
+    supporting_passage_or_region: "19. E.N.P. Sowah, Esq. | 1986-1990"
+    asserted_by: "claude-code-session-2026-09-01"
+    reviewed_by: "PENDING_HUMAN_REVIEW"
+    state: EVIDENCED
+    valid_from: "1986"
+    valid_to: "1990"
+    precision: year
+    role_classification: pep
+    person_native_key: "gh-cj-enp-sowah"
+    published_name: "E.N.P. Sowah, Esq."
+    position_native_key: "gh-article71-chief-justice"
+    published_position: "Chief Justice of Ghana"
+  - subject_key: "gh-article71-chief-justice-philip-edward-archer"
+    assertion_kind: occupancy
+    source_document_id: "judicial.gov.gh-list-of-chief-justices"
+    source_url_or_receipt: "https://judicial.gov.gh/index.php/about-the-judiciary/history/list-of-chief-justices"
+    retrieval_timestamp: "2026-09-01T00:00:00+00:00"
+    locator: "table row 20 (NAME/PERIOD table)"
+    supporting_passage_or_region: "20. Philip Edward Archer, Esq. | 1991-1995"
+    asserted_by: "claude-code-session-2026-09-01"
+    reviewed_by: "PENDING_HUMAN_REVIEW"
+    state: EVIDENCED
+    valid_from: "1991"
+    valid_to: "1995"
+    precision: year
+    role_classification: pep
+    person_native_key: "gh-cj-philip-edward-archer"
+    published_name: "Philip Edward Archer, Esq."
+    position_native_key: "gh-article71-chief-justice"
+    published_position: "Chief Justice of Ghana"
+  - subject_key: "gh-article71-chief-justice-isaac-kobina-abban"
+    assertion_kind: occupancy
+    source_document_id: "judicial.gov.gh-list-of-chief-justices"
+    source_url_or_receipt: "https://judicial.gov.gh/index.php/about-the-judiciary/history/list-of-chief-justices"
+    retrieval_timestamp: "2026-09-01T00:00:00+00:00"
+    locator: "table row 21 (NAME/PERIOD table)"
+    supporting_passage_or_region: "21. Isaac Kobina Abban, Esq. | 1995-2001"
+    asserted_by: "claude-code-session-2026-09-01"
+    reviewed_by: "PENDING_HUMAN_REVIEW"
+    state: EVIDENCED
+    valid_from: "1995"
+    valid_to: "2001"
+    precision: year
+    role_classification: pep
+    person_native_key: "gh-cj-isaac-kobina-abban"
+    published_name: "Isaac Kobina Abban, Esq."
+    position_native_key: "gh-article71-chief-justice"
+    published_position: "Chief Justice of Ghana"
+  - subject_key: "gh-article71-chief-justice-edward-kwame-wiredu"
+    assertion_kind: occupancy
+    source_document_id: "judicial.gov.gh-list-of-chief-justices"
+    source_url_or_receipt: "https://judicial.gov.gh/index.php/about-the-judiciary/history/list-of-chief-justices"
+    retrieval_timestamp: "2026-09-01T00:00:00+00:00"
+    locator: "table row 22 (NAME/PERIOD table)"
+    supporting_passage_or_region: "22. Edward Kwame Wiredu | 2001-2003"
+    asserted_by: "claude-code-session-2026-09-01"
+    reviewed_by: "PENDING_HUMAN_REVIEW"
+    state: EVIDENCED
+    valid_from: "2001"
+    valid_to: "2003"
+    precision: year
+    role_classification: pep
+    person_native_key: "gh-cj-edward-kwame-wiredu"
+    published_name: "Edward Kwame Wiredu"
+    position_native_key: "gh-article71-chief-justice"
+    published_position: "Chief Justice of Ghana"
+  - subject_key: "gh-article71-chief-justice-george-kingsley-acquah"
+    assertion_kind: occupancy
+    source_document_id: "judicial.gov.gh-list-of-chief-justices"
+    source_url_or_receipt: "https://judicial.gov.gh/index.php/about-the-judiciary/history/list-of-chief-justices"
+    retrieval_timestamp: "2026-09-01T00:00:00+00:00"
+    locator: "table row 23 (NAME/PERIOD table)"
+    supporting_passage_or_region: "23. George Kingsley Acquah | 2003-2007"
+    asserted_by: "claude-code-session-2026-09-01"
+    reviewed_by: "PENDING_HUMAN_REVIEW"
+    state: EVIDENCED
+    valid_from: "2003"
+    valid_to: "2007"
+    precision: year
+    role_classification: pep
+    person_native_key: "gh-cj-george-kingsley-acquah"
+    published_name: "George Kingsley Acquah"
+    position_native_key: "gh-article71-chief-justice"
+    published_position: "Chief Justice of Ghana"
+  - subject_key: "gh-article71-chief-justice-georgina-theodora-wood"
+    assertion_kind: occupancy
+    source_document_id: "judicial.gov.gh-list-of-chief-justices"
+    source_url_or_receipt: "https://judicial.gov.gh/index.php/about-the-judiciary/history/list-of-chief-justices"
+    retrieval_timestamp: "2026-09-01T00:00:00+00:00"
+    locator: "table row 24 (NAME/PERIOD table, last row)"
+    supporting_passage_or_region: "24. Georgina Theodora Wood | 2007-2017"
+    asserted_by: "claude-code-session-2026-09-01"
+    reviewed_by: "PENDING_HUMAN_REVIEW"
+    state: EVIDENCED
+    valid_from: "2007"
+    valid_to: "2017"
+    precision: year
+    role_classification: pep
+    person_native_key: "gh-cj-georgina-theodora-wood"
+    published_name: "Georgina Theodora Wood"
+    position_native_key: "gh-article71-chief-justice"
+    published_position: "Chief Justice of Ghana"
+
+  # --- Current Supreme Court bench (judicial.gov.gh "Supreme Court Judges" page, numbered list
+  # 1-18; no per-justice date is published on this page at all, so valid_from/valid_to are null
+  # and precision is "unknown" for every entry below -- never invented) ---
+  - subject_key: "gh-article71-chief-justice-paul-baffoe-bonnie"
+    assertion_kind: occupancy
+    source_document_id: "judicial.gov.gh-supremecourt-judges"
+    source_url_or_receipt: "https://judicial.gov.gh/index.php/about-the-judiciary/judges-and-magistrates/supremecourt-judges"
+    retrieval_timestamp: "2026-09-01T00:00:00+00:00"
+    locator: "numbered list item 1"
+    supporting_passage_or_region: "1. His Lordship Justice Paul Baffoe-Bonnie - Chief Justice"
+    asserted_by: "claude-code-session-2026-09-01"
+    reviewed_by: "PENDING_HUMAN_REVIEW"
+    state: EVIDENCED
+    valid_from: null
+    valid_to: null
+    precision: unknown
+    role_classification: pep
+    person_native_key: "gh-cj-paul-baffoe-bonnie"
+    published_name: "Paul Baffoe-Bonnie"
+    position_native_key: "gh-article71-chief-justice"
+    published_position: "Chief Justice of Ghana"
+  - subject_key: "gh-article71-scj-gabriel-pwamang"
+    assertion_kind: occupancy
+    source_document_id: "judicial.gov.gh-supremecourt-judges"
+    source_url_or_receipt: "https://judicial.gov.gh/index.php/about-the-judiciary/judges-and-magistrates/supremecourt-judges"
+    retrieval_timestamp: "2026-09-01T00:00:00+00:00"
+    locator: "numbered list item 2"
+    supporting_passage_or_region: "His Lordship Justice Gabriel Pwamang"
+    asserted_by: "claude-code-session-2026-09-01"
+    reviewed_by: "PENDING_HUMAN_REVIEW"
+    state: EVIDENCED
+    valid_from: null
+    valid_to: null
+    precision: unknown
+    role_classification: pep
+    person_native_key: "gh-scj-gabriel-pwamang"
+    published_name: "Gabriel Pwamang"
+    position_native_key: "gh-article71-supreme-court-justice"
+    published_position: "Justice of the Supreme Court of Ghana"
+  - subject_key: "gh-article71-scj-avril-lovelace-johnson"
+    assertion_kind: occupancy
+    source_document_id: "judicial.gov.gh-supremecourt-judges"
+    source_url_or_receipt: "https://judicial.gov.gh/index.php/about-the-judiciary/judges-and-magistrates/supremecourt-judges"
+    retrieval_timestamp: "2026-09-01T00:00:00+00:00"
+    locator: "numbered list item 3"
+    supporting_passage_or_region: "Her Ladyship Justice Avril Lovelace Johnson"
+    asserted_by: "claude-code-session-2026-09-01"
+    reviewed_by: "PENDING_HUMAN_REVIEW"
+    state: EVIDENCED
+    valid_from: null
+    valid_to: null
+    precision: unknown
+    role_classification: pep
+    person_native_key: "gh-scj-avril-lovelace-johnson"
+    published_name: "Avril Lovelace Johnson"
+    position_native_key: "gh-article71-supreme-court-justice"
+    published_position: "Justice of the Supreme Court of Ghana"
+  - subject_key: "gh-article71-scj-issifu-omoro-tanko-amadu"
+    assertion_kind: occupancy
+    source_document_id: "judicial.gov.gh-supremecourt-judges"
+    source_url_or_receipt: "https://judicial.gov.gh/index.php/about-the-judiciary/judges-and-magistrates/supremecourt-judges"
+    retrieval_timestamp: "2026-09-01T00:00:00+00:00"
+    locator: "numbered list item 4"
+    supporting_passage_or_region: "His Lordship Justice Issifu Omoro Tanko Amadu"
+    asserted_by: "claude-code-session-2026-09-01"
+    reviewed_by: "PENDING_HUMAN_REVIEW"
+    state: EVIDENCED
+    valid_from: null
+    valid_to: null
+    precision: unknown
+    role_classification: pep
+    person_native_key: "gh-scj-issifu-omoro-tanko-amadu"
+    published_name: "Issifu Omoro Tanko Amadu"
+    position_native_key: "gh-article71-supreme-court-justice"
+    published_position: "Justice of the Supreme Court of Ghana"
+  - subject_key: "gh-article71-scj-henrietta-joy-abena-nyarko-mensa-bonsu"
+    assertion_kind: occupancy
+    source_document_id: "judicial.gov.gh-supremecourt-judges"
+    source_url_or_receipt: "https://judicial.gov.gh/index.php/about-the-judiciary/judges-and-magistrates/supremecourt-judges"
+    retrieval_timestamp: "2026-09-01T00:00:00+00:00"
+    locator: "numbered list item 5"
+    supporting_passage_or_region: "Her Ladyship Justice Prof. Henrietta Joy Abena Nyarko Mensa-Bonsu"
+    asserted_by: "claude-code-session-2026-09-01"
+    reviewed_by: "PENDING_HUMAN_REVIEW"
+    state: EVIDENCED
+    valid_from: null
+    valid_to: null
+    precision: unknown
+    role_classification: pep
+    person_native_key: "gh-scj-henrietta-joy-abena-nyarko-mensa-bonsu"
+    published_name: "Prof. Henrietta Joy Abena Nyarko Mensa-Bonsu"
+    position_native_key: "gh-article71-supreme-court-justice"
+    published_position: "Justice of the Supreme Court of Ghana"
+  - subject_key: "gh-article71-scj-emmanuel-yonny-kulendi"
+    assertion_kind: occupancy
+    source_document_id: "judicial.gov.gh-supremecourt-judges"
+    source_url_or_receipt: "https://judicial.gov.gh/index.php/about-the-judiciary/judges-and-magistrates/supremecourt-judges"
+    retrieval_timestamp: "2026-09-01T00:00:00+00:00"
+    locator: "numbered list item 6"
+    supporting_passage_or_region: "His Lordship Justice Emmanuel Yonny Kulendi"
+    asserted_by: "claude-code-session-2026-09-01"
+    reviewed_by: "PENDING_HUMAN_REVIEW"
+    state: EVIDENCED
+    valid_from: null
+    valid_to: null
+    precision: unknown
+    role_classification: pep
+    person_native_key: "gh-scj-emmanuel-yonny-kulendi"
+    published_name: "Emmanuel Yonny Kulendi"
+    position_native_key: "gh-article71-supreme-court-justice"
+    published_position: "Justice of the Supreme Court of Ghana"
+  - subject_key: "gh-article71-scj-samuel-kwame-adibu-asiedu"
+    assertion_kind: occupancy
+    source_document_id: "judicial.gov.gh-supremecourt-judges"
+    source_url_or_receipt: "https://judicial.gov.gh/index.php/about-the-judiciary/judges-and-magistrates/supremecourt-judges"
+    retrieval_timestamp: "2026-09-01T00:00:00+00:00"
+    locator: "numbered list item 7"
+    supporting_passage_or_region: "His Lordship Justice Samuel Kwame Adibu-Asiedu"
+    asserted_by: "claude-code-session-2026-09-01"
+    reviewed_by: "PENDING_HUMAN_REVIEW"
+    state: EVIDENCED
+    valid_from: null
+    valid_to: null
+    precision: unknown
+    role_classification: pep
+    person_native_key: "gh-scj-samuel-kwame-adibu-asiedu"
+    published_name: "Samuel Kwame Adibu-Asiedu"
+    position_native_key: "gh-article71-supreme-court-justice"
+    published_position: "Justice of the Supreme Court of Ghana"
+  - subject_key: "gh-article71-scj-george-kingsley-koomson"
+    assertion_kind: occupancy
+    source_document_id: "judicial.gov.gh-supremecourt-judges"
+    source_url_or_receipt: "https://judicial.gov.gh/index.php/about-the-judiciary/judges-and-magistrates/supremecourt-judges"
+    retrieval_timestamp: "2026-09-01T00:00:00+00:00"
+    locator: "numbered list item 8"
+    supporting_passage_or_region: "His Lordship Justice George Kingsley Koomson"
+    asserted_by: "claude-code-session-2026-09-01"
+    reviewed_by: "PENDING_HUMAN_REVIEW"
+    state: EVIDENCED
+    valid_from: null
+    valid_to: null
+    precision: unknown
+    role_classification: pep
+    person_native_key: "gh-scj-george-kingsley-koomson"
+    published_name: "George Kingsley Koomson"
+    position_native_key: "gh-article71-supreme-court-justice"
+    published_position: "Justice of the Supreme Court of Ghana"
+  - subject_key: "gh-article71-scj-ernest-yao-gaewu"
+    assertion_kind: occupancy
+    source_document_id: "judicial.gov.gh-supremecourt-judges"
+    source_url_or_receipt: "https://judicial.gov.gh/index.php/about-the-judiciary/judges-and-magistrates/supremecourt-judges"
+    retrieval_timestamp: "2026-09-01T00:00:00+00:00"
+    locator: "numbered list item 9"
+    supporting_passage_or_region: "His Lordship Justice Ernest Yao Gaewu"
+    asserted_by: "claude-code-session-2026-09-01"
+    reviewed_by: "PENDING_HUMAN_REVIEW"
+    state: EVIDENCED
+    valid_from: null
+    valid_to: null
+    precision: unknown
+    role_classification: pep
+    person_native_key: "gh-scj-ernest-yao-gaewu"
+    published_name: "Ernest Yao Gaewu"
+    position_native_key: "gh-article71-supreme-court-justice"
+    published_position: "Justice of the Supreme Court of Ghana"
+  - subject_key: "gh-article71-scj-henry-a-kwofie"
+    assertion_kind: occupancy
+    source_document_id: "judicial.gov.gh-supremecourt-judges"
+    source_url_or_receipt: "https://judicial.gov.gh/index.php/about-the-judiciary/judges-and-magistrates/supremecourt-judges"
+    retrieval_timestamp: "2026-09-01T00:00:00+00:00"
+    locator: "numbered list item 10"
+    supporting_passage_or_region: "His Lordship Justice Henry A. Kwofie"
+    asserted_by: "claude-code-session-2026-09-01"
+    reviewed_by: "PENDING_HUMAN_REVIEW"
+    state: EVIDENCED
+    valid_from: null
+    valid_to: null
+    precision: unknown
+    role_classification: pep
+    person_native_key: "gh-scj-henry-a-kwofie"
+    published_name: "Henry A. Kwofie"
+    position_native_key: "gh-article71-supreme-court-justice"
+    published_position: "Justice of the Supreme Court of Ghana"
+  - subject_key: "gh-article71-scj-yaw-darko-asare"
+    assertion_kind: occupancy
+    source_document_id: "judicial.gov.gh-supremecourt-judges"
+    source_url_or_receipt: "https://judicial.gov.gh/index.php/about-the-judiciary/judges-and-magistrates/supremecourt-judges"
+    retrieval_timestamp: "2026-09-01T00:00:00+00:00"
+    locator: "numbered list item 11"
+    supporting_passage_or_region: "His Lordship Justice Yaw Darko Asare"
+    asserted_by: "claude-code-session-2026-09-01"
+    reviewed_by: "PENDING_HUMAN_REVIEW"
+    state: EVIDENCED
+    valid_from: null
+    valid_to: null
+    precision: unknown
+    role_classification: pep
+    person_native_key: "gh-scj-yaw-darko-asare"
+    published_name: "Yaw Darko Asare"
+    position_native_key: "gh-article71-supreme-court-justice"
+    published_position: "Justice of the Supreme Court of Ghana"
+  - subject_key: "gh-article71-scj-richard-adjei-frimpong"
+    assertion_kind: occupancy
+    source_document_id: "judicial.gov.gh-supremecourt-judges"
+    source_url_or_receipt: "https://judicial.gov.gh/index.php/about-the-judiciary/judges-and-magistrates/supremecourt-judges"
+    retrieval_timestamp: "2026-09-01T00:00:00+00:00"
+    locator: "numbered list item 12"
+    supporting_passage_or_region: "His Lordship Justice Richard Adjei-Frimpong"
+    asserted_by: "claude-code-session-2026-09-01"
+    reviewed_by: "PENDING_HUMAN_REVIEW"
+    state: EVIDENCED
+    valid_from: null
+    valid_to: null
+    precision: unknown
+    role_classification: pep
+    person_native_key: "gh-scj-richard-adjei-frimpong"
+    published_name: "Richard Adjei-Frimpong"
+    position_native_key: "gh-article71-supreme-court-justice"
+    published_position: "Justice of the Supreme Court of Ghana"
+  - subject_key: "gh-article71-scj-senyo-dzamefe"
+    assertion_kind: occupancy
+    source_document_id: "judicial.gov.gh-supremecourt-judges"
+    source_url_or_receipt: "https://judicial.gov.gh/index.php/about-the-judiciary/judges-and-magistrates/supremecourt-judges"
+    retrieval_timestamp: "2026-09-01T00:00:00+00:00"
+    locator: "numbered list item 13"
+    supporting_passage_or_region: "His Lordship Justice Senyo Dzamefe"
+    asserted_by: "claude-code-session-2026-09-01"
+    reviewed_by: "PENDING_HUMAN_REVIEW"
+    state: EVIDENCED
+    valid_from: null
+    valid_to: null
+    precision: unknown
+    role_classification: pep
+    person_native_key: "gh-scj-senyo-dzamefe"
+    published_name: "Senyo Dzamefe"
+    position_native_key: "gh-article71-supreme-court-justice"
+    published_position: "Justice of the Supreme Court of Ghana"
+  - subject_key: "gh-article71-scj-dennis-dominic-adjei"
+    assertion_kind: occupancy
+    source_document_id: "judicial.gov.gh-supremecourt-judges"
+    source_url_or_receipt: "https://judicial.gov.gh/index.php/about-the-judiciary/judges-and-magistrates/supremecourt-judges"
+    retrieval_timestamp: "2026-09-01T00:00:00+00:00"
+    locator: "numbered list item 14"
+    supporting_passage_or_region: "His Lordship Justice Sir Dennis Dominic Adjei"
+    asserted_by: "claude-code-session-2026-09-01"
+    reviewed_by: "PENDING_HUMAN_REVIEW"
+    state: EVIDENCED
+    valid_from: null
+    valid_to: null
+    precision: unknown
+    role_classification: pep
+    person_native_key: "gh-scj-dennis-dominic-adjei"
+    published_name: "Sir Dennis Dominic Adjei"
+    position_native_key: "gh-article71-supreme-court-justice"
+    published_position: "Justice of the Supreme Court of Ghana"
+  - subject_key: "gh-article71-scj-gbiel-simon-suurbaareh"
+    assertion_kind: occupancy
+    source_document_id: "judicial.gov.gh-supremecourt-judges"
+    source_url_or_receipt: "https://judicial.gov.gh/index.php/about-the-judiciary/judges-and-magistrates/supremecourt-judges"
+    retrieval_timestamp: "2026-09-01T00:00:00+00:00"
+    locator: "numbered list item 15"
+    supporting_passage_or_region: "His Lordship Justice Gbiel Simon Suurbaareh"
+    asserted_by: "claude-code-session-2026-09-01"
+    reviewed_by: "PENDING_HUMAN_REVIEW"
+    state: EVIDENCED
+    valid_from: null
+    valid_to: null
+    precision: unknown
+    role_classification: pep
+    person_native_key: "gh-scj-gbiel-simon-suurbaareh"
+    published_name: "Gbiel Simon Suurbaareh"
+    position_native_key: "gh-article71-supreme-court-justice"
+    published_position: "Justice of the Supreme Court of Ghana"
+  - subject_key: "gh-article71-scj-janapare-adzua-bartels-kodwo"
+    assertion_kind: occupancy
+    source_document_id: "judicial.gov.gh-supremecourt-judges"
+    source_url_or_receipt: "https://judicial.gov.gh/index.php/about-the-judiciary/judges-and-magistrates/supremecourt-judges"
+    retrieval_timestamp: "2026-09-01T00:00:00+00:00"
+    locator: "numbered list item 16"
+    supporting_passage_or_region: "Her Ladyship Justice Janapare Adzua Bartels-Kodwo"
+    asserted_by: "claude-code-session-2026-09-01"
+    reviewed_by: "PENDING_HUMAN_REVIEW"
+    state: EVIDENCED
+    valid_from: null
+    valid_to: null
+    precision: unknown
+    role_classification: pep
+    person_native_key: "gh-scj-janapare-adzua-bartels-kodwo"
+    published_name: "Janapare Adzua Bartels-Kodwo"
+    position_native_key: "gh-article71-supreme-court-justice"
+    published_position: "Justice of the Supreme Court of Ghana"
+  - subject_key: "gh-article71-scj-hafisata-amaleboba"
+    assertion_kind: occupancy
+    source_document_id: "judicial.gov.gh-supremecourt-judges"
+    source_url_or_receipt: "https://judicial.gov.gh/index.php/about-the-judiciary/judges-and-magistrates/supremecourt-judges"
+    retrieval_timestamp: "2026-09-01T00:00:00+00:00"
+    locator: "numbered list item 17"
+    supporting_passage_or_region: "Her Ladyship Justice Hafisata Amaleboba"
+    asserted_by: "claude-code-session-2026-09-01"
+    reviewed_by: "PENDING_HUMAN_REVIEW"
+    state: EVIDENCED
+    valid_from: null
+    valid_to: null
+    precision: unknown
+    role_classification: pep
+    person_native_key: "gh-scj-hafisata-amaleboba"
+    published_name: "Hafisata Amaleboba"
+    position_native_key: "gh-article71-supreme-court-justice"
+    published_position: "Justice of the Supreme Court of Ghana"
+  - subject_key: "gh-article71-scj-kweku-tawiah-ackaah-boafo"
+    assertion_kind: occupancy
+    source_document_id: "judicial.gov.gh-supremecourt-judges"
+    source_url_or_receipt: "https://judicial.gov.gh/index.php/about-the-judiciary/judges-and-magistrates/supremecourt-judges"
+    retrieval_timestamp: "2026-09-01T00:00:00+00:00"
+    locator: "numbered list item 18"
+    supporting_passage_or_region: "His Lordship Justice Kweku Tawiah Ackaah-Boafo"
+    asserted_by: "claude-code-session-2026-09-01"
+    reviewed_by: "PENDING_HUMAN_REVIEW"
+    state: EVIDENCED
+    valid_from: null
+    valid_to: null
+    precision: unknown
+    role_classification: pep
+    person_native_key: "gh-scj-kweku-tawiah-ackaah-boafo"
+    published_name: "Kweku Tawiah Ackaah-Boafo"
+    position_native_key: "gh-article71-supreme-court-justice"
+    published_position: "Justice of the Supreme Court of Ghana"

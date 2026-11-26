@@ -1,4 +1,4 @@
-"""Versioned parser, interpretation, and projection for OFAC SDN-shaped XML fixtures."""
+"""Versioned parser and projection for OFAC SDN-shaped XML fixtures."""
 
 from __future__ import annotations
 
@@ -7,18 +7,19 @@ from pathlib import Path
 from typing import Any
 from xml.etree import ElementTree
 
-from screening_crawler.datasets import DatasetMetadata
-from screening_crawler.domain import DomainObject
+from screening_crawler.connectors import SourceConfig
 from screening_crawler.errors import QuarantineRequired
 from screening_crawler.field_inventory import FieldInventory
 from screening_crawler.model import Snapshot, SourceRecord
-from screening_crawler.projection import PropertyInput
 from screening_crawler.source import ParsedRecord
 from screening_crawler.storage import BlobStore
 
 ROOT = Path(__file__).parent
 
-_SCALAR_TEXT_FIELDS = ("uid", "firstName", "lastName", "sdnType", "remarks")
+#  "title" added 2026-08-28 -- a real top-level field observed against the live 19,319-record
+# export (never triggered by the hand-built fixture); see the _SUPPORTED_SDN_TYPES comment below
+# for how this was found.
+_SCALAR_TEXT_FIELDS = ("uid", "firstName", "lastName", "sdnType", "remarks", "title")
 _LIST_WRAPPERS = (
     "programList",
     "akaList",
@@ -26,8 +27,30 @@ _LIST_WRAPPERS = (
     "idList",
     "dateOfBirthList",
     "nationalityList",
+    # "citizenshipList"/"placeOfBirthList" added 2026-08-28: both are real elements observed
+    # against the live export, structurally identical to nationalityList/dateOfBirthList (one
+    # repeated child per entry) -- previously captured only by _native()'s generic fallback,
+    # which (unlike _rows()) collapses a single child to a bare dict instead of a one-item list,
+    # producing two different observed paths for the exact same field depending on how many
+    # citizenships/birthplaces one record happens to have ($.citizenshipList.citizenship.country
+    # vs $.citizenshipList.citizenship[].country) -- both hit the field-inventory's unknown-path
+    # gate and both needed a fields.yml entry regardless, so moving them here instead fixes the
+    # shape ambiguity permanently rather than papering over it with two field-inventory entries.
+    "citizenshipList",
+    "placeOfBirthList",
 )
-_SUPPORTED_SDN_TYPES = frozenset({"Individual", "Entity"})
+#  "Vessel"/"Aircraft" added 2026-08-28 after fetching and inspecting the real, current live
+# SDN.XML (19,319 real entries: 7,516 Individual / 9,921 Entity / 1,540 Vessel / 342 Aircraft --
+# previously the whole snapshot quarantined on the first Vessel/Aircraft entry, so 0 records
+# ever loaded). Aircraft entries need no new native-field extraction at all -- they only use the
+# already-modeled `idList`/`id` mechanism, with aircraft-specific `idType` values (e.g.
+# "Aircraft Model", "Aircraft Manufacturer's Serial Number (MSN)") that `fields.yml`'s
+# `$.idList[].idType` rule already accepts (open string, no `known_values` constraint). Vessel
+# entries introduce one new element, `<vesselInfo>`, with exactly six real observed child fields
+# (confirmed by inspecting the full 1,540-vessel real distinct field set, not guessed) --
+# `_native()`'s existing "capture anything unrecognized" fallback already extracts it correctly;
+# see fields.yml's new `$.vesselInfo.*` entries for the field-inventory accounting.
+_SUPPORTED_SDN_TYPES = frozenset({"Individual", "Entity", "Vessel", "Aircraft"})
 
 
 def _local(tag: str) -> str:
@@ -127,6 +150,8 @@ class OfacSdnXmlParserV1:
             ("idList", "id"),
             ("dateOfBirthList", "dateOfBirthItem"),
             ("nationalityList", "nationality"),
+            ("citizenshipList", "citizenship"),
+            ("placeOfBirthList", "placeOfBirthItem"),
         ):
             rows = _rows(element, wrapper, item)
             if rows:
@@ -143,99 +168,20 @@ class OfacSdnXmlParserV1:
         return native
 
 
-class OfacSdnProjectionProfileV1:
-    source_key = "us_ofac_sdn"
-    mapping_version = "ofac-sdn-ftm-v1"
+class OfacSdnConnector:
+    """FollowTheMoney projection used to live here as ``OfacSdnProjectionProfileV1``; it moved
+    to screening-engine's sanctions normalizers -- see docs/decisions/crawler-engine-boundary.md
+    (screening_engine/sanctions/normalizers.py now has a real normalizer for this dataset,
+    covering Individual/Entity/Vessel/Aircraft record kinds). This connector's RawRecords are
+    correct and complete regardless of normalizer status, since the native payload is never
+    lossy -- see `_native()`'s "nothing observed is ever silently discarded" fallback.
+    """
 
-    def schema_for(self, record: SourceRecord) -> str:
-        return {"Individual": "Person", "Entity": "Organization"}[record.record_kind]
-
-    def properties_for(self, record: SourceRecord) -> list[PropertyInput]:
-        native = record.parsed
-        output: list[PropertyInput] = []
-        name_parts = [native[field] for field in ("firstName", "lastName") if native.get(field)]
-        if name_parts:
-            output.append(
-                PropertyInput(
-                    "name",
-                    " ".join(name_parts),
-                    "$.firstName|$.lastName",
-                    "derived",
-                    "join_publisher_name_parts",
-                    "1",
-                    "\x1f".join(name_parts),
-                )
-            )
-        for index, aka in enumerate(native.get("akaList", [])):
-            parts = [aka[field] for field in ("firstName", "lastName") if aka.get(field)]
-            if parts:
-                output.append(
-                    PropertyInput(
-                        "alias",
-                        " ".join(parts),
-                        f"$.akaList[{index}].firstName|$.akaList[{index}].lastName",
-                        "derived",
-                        "join_publisher_name_parts",
-                        "1",
-                        "\x1f".join(parts),
-                    )
-                )
-        for index, address in enumerate(native.get("addressList", [])):
-            if value := address.get("city"):
-                output.append(PropertyInput("address", value, f"$.addressList[{index}].city"))
-            if value := address.get("country"):
-                output.append(PropertyInput("country", value, f"$.addressList[{index}].country"))
-        for index, item in enumerate(native.get("dateOfBirthList", [])):
-            if value := item.get("dateOfBirth"):
-                output.append(
-                    PropertyInput("birthDate", value, f"$.dateOfBirthList[{index}].dateOfBirth")
-                )
-        for index, item in enumerate(native.get("nationalityList", [])):
-            if value := item.get("country"):
-                output.append(
-                    PropertyInput("nationality", value, f"$.nationalityList[{index}].country")
-                )
-        return output
-
-
-class OfacSdnDomainInterpreterV1:
-    version = "ofac-sdn-domain-v1"
-    justification = (
-        "OFAC separates the sanctioned party from its program/list membership and "
-        "identifier records, which FollowTheMoney flattens."
-    )
-
-    def interpret(self, records: list[SourceRecord]) -> list[DomainObject]:
-        return [
-            DomainObject.create(
-                source_key=record.source_key,
-                kind="OfacSanctionsEntry",
-                source_record_ids=(record.id,),
-                data={
-                    "programs": record.parsed.get("programList", []),
-                    "identifiers": [
-                        {
-                            "idType": item.get("idType"),
-                            "idNumber": item.get("idNumber"),
-                            "idCountry": item.get("idCountry"),
-                        }
-                        for item in record.parsed.get("idList", [])
-                    ],
-                },
-                interpretation_version=self.version,
-            )
-            for record in records
-        ]
-
-
-class OfacSdnDatasetAdapter:
     def __init__(self) -> None:
-        self.metadata = DatasetMetadata.from_path(ROOT / "metadata.yml")
+        self.metadata = SourceConfig.from_path(ROOT / "metadata.yml")
         self.metadata.validate()
         self.parser = OfacSdnXmlParserV1()
         self.inventory = FieldInventory.from_path(ROOT / "fields.yml")
-        self.projection_profile = OfacSdnProjectionProfileV1()
-        self.domain_interpreter = OfacSdnDomainInterpreterV1()
 
     def validate_source(
         self, snapshot: Snapshot, records: list[SourceRecord], store: BlobStore
@@ -247,4 +193,4 @@ class OfacSdnDatasetAdapter:
         return findings
 
 
-adapter = OfacSdnDatasetAdapter()
+connector = OfacSdnConnector()

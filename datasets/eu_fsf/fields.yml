@@ -34,63 +34,63 @@ fields:
     coverage: {min: 0.0, max: 1.0}
   $.nameAlias[].logicalId:
     expected_type: string
-    cardinality: {min: 0, max: 20}
+    cardinality: {min: 0, max: 200}
     required: false
     disposition: retained
     reason: Publisher-native name-record identifier is retained for evidence.
     coverage: {min: 0.0, max: 1.0}
   $.nameAlias[].firstName:
     expected_type: string
-    cardinality: {min: 0, max: 20}
+    cardinality: {min: 0, max: 200}
     required: false
     disposition: mapped
     mapping_destination: alias
     coverage: {min: 0.0, max: 1.0}
   $.nameAlias[].lastName:
     expected_type: string
-    cardinality: {min: 0, max: 20}
+    cardinality: {min: 0, max: 200}
     required: false
     disposition: mapped
     mapping_destination: alias
     coverage: {min: 0.0, max: 1.0}
   $.nameAlias[].wholeName:
     expected_type: string
-    cardinality: {min: 0, max: 20}
+    cardinality: {min: 0, max: 200}
     required: false
     disposition: mapped
     mapping_destination: alias
     coverage: {min: 0.0, max: 1.0}
   $.nameAlias[].function:
     expected_type: string
-    cardinality: {min: 0, max: 20}
+    cardinality: {min: 0, max: 200}
     required: false
     disposition: retained
     reason: Role/function narrative has no safe general matching projection.
     coverage: {min: 0.0, max: 1.0}
   $.nameAlias[].gender:
     expected_type: string
-    cardinality: {min: 0, max: 20}
+    cardinality: {min: 0, max: 200}
     required: false
     disposition: retained
     reason: Retained for evidence; enumeration not yet confirmed against live content.
     coverage: {min: 0.0, max: 1.0}
   $.nameAlias[].birthDate:
     expected_type: string
-    cardinality: {min: 0, max: 20}
+    cardinality: {min: 0, max: 200}
     required: false
     disposition: retained
     reason: Per-alias birth date is retained; the primary matching date comes from the birthdate group.
     coverage: {min: 0.0, max: 1.0}
   $.nameAlias[].nameLanguage:
     expected_type: string
-    cardinality: {min: 0, max: 20}
+    cardinality: {min: 0, max: 200}
     required: false
     disposition: retained
     reason: Original-script/language qualifier is retained alongside each source-native name.
     coverage: {min: 0.0, max: 1.0}
   $.nameAlias[].strong:
     expected_type: string
-    cardinality: {min: 0, max: 20}
+    cardinality: {min: 0, max: 200}
     required: false
     disposition: retained
     reason: Publisher strong/weak alias qualifier is retained for evidence; enumeration not yet confirmed against live content.
@@ -119,35 +119,35 @@ fields:
     coverage: {min: 0.0, max: 1.0}
   $.address[].logicalId:
     expected_type: string
-    cardinality: {min: 0, max: 20}
+    cardinality: {min: 0, max: 40}
     required: false
     disposition: retained
     reason: Publisher-native address-record identifier is retained for evidence.
     coverage: {min: 0.0, max: 1.0}
   $.address[].street:
     expected_type: string
-    cardinality: {min: 0, max: 20}
+    cardinality: {min: 0, max: 40}
     required: false
     disposition: retained
     reason: Street-level address text has no safe general matching projection.
     coverage: {min: 0.0, max: 1.0}
   $.address[].city:
     expected_type: string
-    cardinality: {min: 0, max: 20}
+    cardinality: {min: 0, max: 40}
     required: false
     disposition: mapped
     mapping_destination: address
     coverage: {min: 0.0, max: 1.0}
   $.address[].zipCode:
     expected_type: string
-    cardinality: {min: 0, max: 20}
+    cardinality: {min: 0, max: 40}
     required: false
     disposition: retained
     reason: Postal code is retained without a safe general matching projection.
     coverage: {min: 0.0, max: 1.0}
   $.address[].country:
     expected_type: string
-    cardinality: {min: 0, max: 20}
+    cardinality: {min: 0, max: 40}
     required: false
     disposition: mapped
     mapping_destination: country
@@ -244,4 +244,324 @@ fields:
     required: false
     disposition: retained
     reason: Sanctions programme code is retained for evidence.
+    coverage: {min: 0.0, max: 1.0}
+
+  # Everything below was observed in a real live capture (2026-08-24, ~6,200 records) but was
+  # not yet in this file -- see metadata.yml's note. Each is a sibling attribute of an
+  # already-reviewed group above; all retained for evidence, none mapped, matching the
+  # disposition already given to that group's other unmapped attributes.
+  $.designationDate:
+    expected_type: string
+    cardinality: {min: 0, max: 1}
+    required: false
+    disposition: retained
+    reason: Top-level per-entity designation date; observed empty on every sampled record so far, but retained for evidence should the publisher populate it.
+    coverage: {min: 0.0, max: 1.0}
+  $.designationDetails:
+    expected_type: string
+    cardinality: {min: 0, max: 1}
+    required: false
+    disposition: retained
+    reason: Top-level narrative field, same status as designationDate.
+    coverage: {min: 0.0, max: 1.0}
+  $.unitedNationId:
+    expected_type: string
+    cardinality: {min: 0, max: 1}
+    required: false
+    disposition: retained
+    reason: Cross-reference to a UN listing, when the publisher supplies one; retained for evidence, not used for identity resolution (see docs/decisions/crawler-engine-boundary.md -- cross-source resolution is out of scope).
+    coverage: {min: 0.0, max: 1.0}
+  $.address[].asAtListingTime:
+    expected_type: string
+    cardinality: {min: 0, max: 40}
+    required: false
+    disposition: retained
+    reason: Address-as-of-listing-time qualifier; retained alongside the rest of the address group.
+    coverage: {min: 0.0, max: 1.0}
+  $.address[].countryDescription:
+    expected_type: string
+    cardinality: {min: 0, max: 40}
+    required: false
+    disposition: retained
+    reason: Free-text country name alongside address[].country's coded value.
+    coverage: {min: 0.0, max: 1.0}
+  $.address[].countryIso2Code:
+    expected_type: string
+    cardinality: {min: 0, max: 40}
+    required: false
+    disposition: retained
+    reason: ISO2 country code alongside address[].country's free-text value.
+    coverage: {min: 0.0, max: 1.0}
+  $.address[].place:
+    expected_type: string
+    cardinality: {min: 0, max: 40}
+    required: false
+    disposition: retained
+    reason: Place-name qualifier within the address group.
+    coverage: {min: 0.0, max: 1.0}
+  $.address[].poBox:
+    expected_type: string
+    cardinality: {min: 0, max: 40}
+    required: false
+    disposition: retained
+    reason: Post office box, same status as address[].street.
+    coverage: {min: 0.0, max: 1.0}
+  $.address[].region:
+    expected_type: string
+    cardinality: {min: 0, max: 40}
+    required: false
+    disposition: retained
+    reason: Sub-national region qualifier within the address group.
+    coverage: {min: 0.0, max: 1.0}
+  $.address[].regulationLanguage:
+    expected_type: string
+    cardinality: {min: 0, max: 40}
+    required: false
+    disposition: retained
+    reason: Source-language qualifier for this address row, same pattern as nameAlias[].regulationLanguage.
+    coverage: {min: 0.0, max: 1.0}
+  $.birthdate[].calendarType:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Calendar-system qualifier for this birthdate row; retained for evidence, not used for matching.
+    coverage: {min: 0.0, max: 1.0}
+  $.birthdate[].countryDescription:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Free-text birth-country name alongside birthdate[].country's value.
+    coverage: {min: 0.0, max: 1.0}
+  $.birthdate[].countryIso2Code:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: ISO2 birth-country code alongside birthdate[].country's value.
+    coverage: {min: 0.0, max: 1.0}
+  $.birthdate[].dayOfMonth:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Partial-date component, used when the publisher only supplies day/month/year separately rather than birthdate[].birthdate as one value.
+    coverage: {min: 0.0, max: 1.0}
+  $.birthdate[].monthOfYear:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Partial-date component, same status as birthdate[].dayOfMonth.
+    coverage: {min: 0.0, max: 1.0}
+  $.birthdate[].place:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Place-name qualifier within the birthdate group.
+    coverage: {min: 0.0, max: 1.0}
+  $.birthdate[].region:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Sub-national region qualifier within the birthdate group.
+    coverage: {min: 0.0, max: 1.0}
+  $.birthdate[].regulationLanguage:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Source-language qualifier for this birthdate row, same pattern as nameAlias[].regulationLanguage.
+    coverage: {min: 0.0, max: 1.0}
+  $.birthdate[].year:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Partial-date component, same status as birthdate[].dayOfMonth.
+    coverage: {min: 0.0, max: 1.0}
+  $.birthdate[].yearRangeFrom:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Approximate-birthdate range bound, used when the publisher gives a range instead of one date.
+    coverage: {min: 0.0, max: 1.0}
+  $.birthdate[].yearRangeTo:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Approximate-birthdate range bound, same status as birthdate[].yearRangeFrom.
+    coverage: {min: 0.0, max: 1.0}
+  $.birthdate[].zipCode:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Postal code of the birth location; retained without a safe general matching projection, same as address[].zipCode.
+    coverage: {min: 0.0, max: 1.0}
+  $.citizenship[].region:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Sub-national region qualifier within the citizenship group.
+    coverage: {min: 0.0, max: 1.0}
+  $.citizenship[].regulationLanguage:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Source-language qualifier for this citizenship row, same pattern as nameAlias[].regulationLanguage.
+    coverage: {min: 0.0, max: 1.0}
+  $.identification[].countryDescription:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Free-text issuing-country name alongside identification[].countryIso2Code's value.
+    coverage: {min: 0.0, max: 1.0}
+  $.identification[].diplomatic:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Diplomatic-document flag; retained for evidence, enumeration not yet confirmed against live content.
+    coverage: {min: 0.0, max: 1.0}
+  $.identification[].identificationTypeDescription:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Free-text identifier-type description alongside identification[].identificationTypeCode's coded value.
+    coverage: {min: 0.0, max: 1.0}
+  $.identification[].issueDate:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Identifier issue date; retained for evidence.
+    coverage: {min: 0.0, max: 1.0}
+  $.identification[].issuedBy:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Issuing authority; retained for evidence.
+    coverage: {min: 0.0, max: 1.0}
+  $.identification[].knownExpired:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Document-status flag; retained for evidence, enumeration not yet confirmed against live content.
+    coverage: {min: 0.0, max: 1.0}
+  $.identification[].knownFalse:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Document-status flag, same status as identification[].knownExpired.
+    coverage: {min: 0.0, max: 1.0}
+  $.identification[].latinNumber:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Latin-script transliteration of the identifier number; retained for evidence.
+    coverage: {min: 0.0, max: 1.0}
+  $.identification[].nameOnDocument:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Name as printed on the identifying document; retained for evidence.
+    coverage: {min: 0.0, max: 1.0}
+  $.identification[].region:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Sub-national region qualifier within the identification group.
+    coverage: {min: 0.0, max: 1.0}
+  $.identification[].regulationLanguage:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Source-language qualifier for this identification row, same pattern as nameAlias[].regulationLanguage.
+    coverage: {min: 0.0, max: 1.0}
+  $.identification[].reportedLost:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Document-status flag, same status as identification[].knownExpired.
+    coverage: {min: 0.0, max: 1.0}
+  $.identification[].revokedByIssuer:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Document-status flag, same status as identification[].knownExpired.
+    coverage: {min: 0.0, max: 1.0}
+  $.identification[].validFrom:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Document validity start date; retained for evidence.
+    coverage: {min: 0.0, max: 1.0}
+  $.identification[].validTo:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Document validity end date; retained for evidence.
+    coverage: {min: 0.0, max: 1.0}
+  $.nameAlias[].middleName:
+    expected_type: string
+    cardinality: {min: 0, max: 200}
+    required: false
+    disposition: retained
+    reason: Additional name-part alongside firstName/lastName; not yet part of any normalizer's name-joining logic.
+    coverage: {min: 0.0, max: 1.0}
+  $.nameAlias[].regulationLanguage:
+    expected_type: string
+    cardinality: {min: 0, max: 200}
+    required: false
+    disposition: retained
+    reason: Source-language qualifier for this name row; retained for evidence.
+    coverage: {min: 0.0, max: 1.0}
+  $.nameAlias[].title:
+    expected_type: string
+    cardinality: {min: 0, max: 200}
+    required: false
+    disposition: retained
+    reason: Honorific/title alongside the name; retained for evidence.
+    coverage: {min: 0.0, max: 1.0}
+  $.regulation[].entryIntoForceDate:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Date the legal instrument itself entered into force, distinct from regulation[].publicationDate.
+    coverage: {min: 0.0, max: 1.0}
+  $.regulation[].logicalId:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Publisher-native regulation-record identifier, same pattern as the other groups' own logicalId.
+    coverage: {min: 0.0, max: 1.0}
+  $.regulation[].organisationType:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Issuing-body type (e.g. "commission"); retained for evidence.
     coverage: {min: 0.0, max: 1.0}

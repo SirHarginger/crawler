@@ -1,23 +1,10 @@
 """Validated, immutable, atomically published release bundle builder.
 
-Manifest and file-role shapes match screening-engine's importer contract
-exactly (schemas/release-manifest.schema.json, mirrored byte-for-byte from
-the private screening-engine repo; importer/verifier.py there is what
-actually consumes a published bundle). Every payload file is NDJSON (one
-record per line), declared in manifest["files"] with a role from that
-schema's enum, and cross-checked against a checksums.sha256 ledger covering
-exactly the declared files -- nothing more, nothing less.
-
-Deliberately out of scope for this pass: Layer 1.5 domain interpretation
-(``ReleaseInput.domain_objects``) is accepted but not written into the
-bundle. screening-engine's manifest schema has no role for it yet -- the
-assertion-shaped state machine its ``source_interpretations`` role expects
-(id/state/asserted_by/reviewed_by/observed_from/...) doesn't match this
-repo's ``DomainObject`` shape (id/kind/data/interpretation_version) closely
-enough to paper over, and it's optional/opt-in per doc S4.4 -- Layer 1 source
-records retain everything Layer 1.5 would interpret, so nothing is lost at
-the authoritative layer. Revisit together with the next dataset that
-actually needs it.
+Every payload file is NDJSON (one record per line), declared in manifest["files"] with a role
+from schemas/release-manifest.schema.json's enum, and cross-checked against a
+checksums.sha256 ledger covering exactly the declared files -- nothing more, nothing less.
+Mirrored byte-for-byte in screening-engine's ingestion contract (see that repo's
+docs/ingestion.md); `tests/test_schema_sync.py` in both repos fails if they ever drift.
 """
 
 from __future__ import annotations
@@ -31,20 +18,28 @@ from typing import Any
 
 from .assertions import AssertionState, PepAssertion
 from .canonical import canonical_json_bytes, canonical_ndjson, sha256_bytes
-from .datasets import DatasetMetadata
-from .domain import DomainObject
+from .connectors import SourceConfig
 from .errors import ReleaseValidationError
 from .field_inventory import FieldCoverage
 from .ids import stable_id
-from .model import Snapshot, SnapshotState, SourceRecord, utc_iso
-from .projection import ProjectionResult
+from .model import Artifact, Snapshot, SnapshotState, SourceRecord, utc_iso
+from .raw_record import RawRecord
+from .storage import BlobStore
 from .validation import validate_release_bundle
+
+# Record kinds whose `parsed` payload references an already-captured, already-hashed blob (see
+# Acquirer.capture_response/LocalBlobStore) that belongs in the release bundle itself, not just
+# referenced by storage key -- e.g. gh_parliament's member_portrait records. A release is the
+# only thing screening-engine's importer ever reads, so any binary this repo wants the engine to
+# receive must be copied in here; the crawler's own `work/capture_store` never crosses that
+# boundary. Keyed by record_kind so a future media-bearing record kind can opt in without
+# touching every dataset that doesn't have one.
+MEDIA_BLOB_RECORD_KINDS = frozenset({"member_portrait", "entity_image"})
 
 
 @dataclass(frozen=True, slots=True)
 class ReleaseVersions:
     release_schema_version: str
-    ftm_schema_version: str
     crawler_version: str
     crawler_revision: str
     deterministic_id_method: str = "uuid5-namespaced-stable-id"
@@ -52,13 +47,16 @@ class ReleaseVersions:
 
 @dataclass(frozen=True, slots=True)
 class ReleaseInput:
-    datasets: tuple[DatasetMetadata, ...]
+    datasets: tuple[SourceConfig, ...]
     snapshots: tuple[Snapshot, ...]
     source_records: tuple[SourceRecord, ...]
-    projections: tuple[ProjectionResult, ...]
     field_coverages: dict[str, FieldCoverage]
-    domain_objects: tuple[DomainObject, ...] = ()
     pep_assertions: tuple[PepAssertion, ...] = ()
+    crawl_run_id: str | None = None
+    # The same BlobStore `run.py` captured artifacts into during this run -- needed only when
+    # `source_records` includes a MEDIA_BLOB_RECORD_KINDS record (e.g. gh_parliament's
+    # member_portrait). None is fine (and simplest) for every dataset that never produces one.
+    media_store: BlobStore | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -106,7 +104,6 @@ class ReleaseBuilder:
         source_keys = {item.key for item in release_input.datasets}
         if {item.source_key for item in release_input.snapshots} != source_keys:
             raise ReleaseValidationError("release must have snapshot coverage for every dataset")
-        self._require_consistent_versions(release_input)
 
         release_id = self._release_id(release_input)
         destination = output_root / release_id
@@ -117,19 +114,11 @@ class ReleaseBuilder:
             tempfile.mkdtemp(prefix=f".{release_id}.", suffix=".staging", dir=output_root)
         )
         try:
-            record_dataset_by_id = {
-                record.id: record.source_key for record in release_input.source_records
-            }
-            entries, published_snapshots = self._write_payload(
-                staging, release_input, record_dataset_by_id
+            entries, published_snapshots, raw_record_rows = self._write_payload(
+                staging, release_id, release_input
             )
             manifest, checksums_content = self._manifest(
-                release_id,
-                release_input,
-                generated_at,
-                entries,
-                published_snapshots,
-                record_dataset_by_id,
+                release_id, release_input, generated_at, entries, published_snapshots, raw_record_rows
             )
             self._write(staging / "manifest.json", canonical_json_bytes(manifest, newline=True))
             self._write(staging / "checksums.sha256", checksums_content)
@@ -142,37 +131,19 @@ class ReleaseBuilder:
             self._remove_staging(staging)
             raise
 
-    @staticmethod
-    def _require_consistent_versions(release_input: ReleaseInput) -> None:
-        # screening-engine's schema carries one mapping_version/normalization_version per
-        # release, not one per dataset (doc S4.5 describes per-dataset mapping profiles, but
-        # every CLI entry point in this repo builds single-dataset releases today -- see
-        # cli.py's _publish_release). Fail loudly rather than silently picking one if that
-        # assumption is ever broken by a future multi-dataset release.
-        mapping_versions = {item.mapping_version for item in release_input.datasets}
-        normalization_versions = {item.normalization_version for item in release_input.datasets}
-        if len(mapping_versions) > 1 or len(normalization_versions) > 1:
-            raise ReleaseValidationError(
-                "a release's datasets must share one mapping_version and one "
-                "normalization_version -- screening-engine's manifest schema has no "
-                "per-dataset slot for these; split into separate releases instead"
-            )
-
     def _release_id(self, release_input: ReleaseInput) -> str:
         parts = [
             item.combined_manifest_sha256
             for item in sorted(release_input.snapshots, key=lambda item: item.source_key)
         ]
-        parts.extend(item.mapping_version for item in release_input.projections)
-        parts.extend(item.normalization_version for item in release_input.projections)
         return f"release-{stable_id('release', self.versions.release_schema_version, *parts)}"
 
     def _write_payload(
         self,
         root: Path,
+        release_id: str,
         release_input: ReleaseInput,
-        record_dataset_by_id: dict[str, str],
-    ) -> tuple[list[_FileEntry], list[Snapshot]]:
+    ) -> tuple[list[_FileEntry], list[Snapshot], list[dict[str, Any]]]:
         dataset_keys = tuple(sorted(item.key for item in release_input.datasets))
         entries: list[_FileEntry] = []
         dataset_by_key = {item.key: item for item in release_input.datasets}
@@ -187,6 +158,7 @@ class ReleaseBuilder:
             (artifact for snapshot in published_snapshots for artifact in snapshot.artifacts),
             key=lambda item: item.id,
         )
+        artifact_by_id: dict[str, Artifact] = {artifact.id: artifact for artifact in artifacts}
         artifact_rows = [
             {
                 "id": artifact.id,
@@ -243,54 +215,35 @@ class ReleaseBuilder:
             for record in records
             for extent in sorted(record.extents, key=lambda item: item.ordinal)
         ]
-        # screening-engine's importer (importer/verifier.py) hard-requires the
-        # source_record_extents role to be present on every release, even when no dataset
-        # in this release uses extents -- an empty NDJSON file satisfies that, so this is
-        # never conditional on extent_rows being non-empty.
+        # screening-engine's importer hard-requires the source_record_extents role to be
+        # present on every release even when no dataset in it uses extents -- an empty NDJSON
+        # file satisfies that, so this is never conditional on extent_rows being non-empty.
         entries.append(
             self._write_ndjson(
-                root,
-                "source_record_extents.ndjson",
-                "source_record_extents",
-                extent_rows,
-                dataset_keys,
+                root, "source_record_extents.ndjson", "source_record_extents", extent_rows, dataset_keys
             )
         )
 
-        statements = sorted(
-            (item for projection in release_input.projections for item in projection.statements),
-            key=lambda item: item.projection_id,
-        )
-        statement_rows = [
-            {
-                **{
-                    key: value
-                    for key, value in statement.to_dict().items()
-                    if key != "projection_id"
-                },
-                "id": statement.projection_id,
-                "dataset_key": record_dataset_by_id[statement.source_record_id],
-            }
-            for statement in statements
+        raw_records = [
+            RawRecord.from_source_record(
+                record,
+                release_id=release_id,
+                connector_version=self.versions.crawler_version,
+                artifact_by_id=artifact_by_id,
+                crawl_run_id=release_input.crawl_run_id,
+            )
+            for record in records
+        ]
+        raw_record_rows = [
+            {**raw.to_dict(), "dataset_key": raw.source_key} for raw in raw_records
         ]
         entries.append(
             self._write_ndjson(
-                root,
-                "projection_statements.ndjson",
-                "projection_statements",
-                statement_rows,
-                dataset_keys,
+                root, "raw_records.ndjson", "raw_records", raw_record_rows, dataset_keys
             )
         )
 
-        entities = sorted(
-            (item for projection in release_input.projections for item in projection.entities),
-            key=lambda item: item.id,
-        )
-        entity_rows = [entity.to_dict() for entity in entities]
-        entries.append(
-            self._write_ndjson(root, "entities.ndjson", "entities", entity_rows, dataset_keys)
-        )
+        entries.extend(self._write_media_blobs(root, records, release_input, dataset_keys))
 
         coverage_rows = []
         for dataset_key, coverage in sorted(release_input.field_coverages.items()):
@@ -319,7 +272,6 @@ class ReleaseBuilder:
                 "controls": {
                     "snapshot_completeness": "passed",
                     "field_accounting": "passed",
-                    "property_provenance": "passed",
                     "deterministic_serialization": "passed",
                     "schema_validation": "passed",
                 },
@@ -343,7 +295,62 @@ class ReleaseBuilder:
                 )
             )
 
-        return entries, published_snapshots
+        return entries, published_snapshots, raw_record_rows
+
+    def _write_media_blobs(
+        self,
+        root: Path,
+        records: list[SourceRecord],
+        release_input: ReleaseInput,
+        dataset_keys: tuple[str, ...],
+    ) -> list[_FileEntry]:
+        """Copy the actual bytes for every MEDIA_BLOB_RECORD_KINDS record into
+        `media/<storage_key>` inside the release bundle, declared with role `media_blobs`.
+        Additive: a release with no such record produces no media/ directory and no entries at
+        all -- every existing dataset's release shape is completely unaffected."""
+        media_records = [record for record in records if record.record_kind in MEDIA_BLOB_RECORD_KINDS]
+        if not media_records:
+            return []
+        if release_input.media_store is None:
+            raise ReleaseValidationError(
+                f"{len(media_records)} media-bearing record(s) present but no media_store was "
+                "supplied to ReleaseInput"
+            )
+        store = release_input.media_store
+        entries: list[_FileEntry] = []
+        written: set[str] = set()
+        for record in sorted(media_records, key=lambda item: item.id):
+            storage_key = record.parsed.get("image_storage_key")
+            expected_sha256 = record.parsed.get("image_sha256")
+            mime_type = record.parsed.get("mime_type", "application/octet-stream")
+            if not isinstance(storage_key, str) or not isinstance(expected_sha256, str):
+                raise ReleaseValidationError(
+                    f"media record {record.id} is missing image_storage_key/image_sha256"
+                )
+            if storage_key in written:  # the same portrait can be a target for at most one
+                continue  # member per run; this guards idempotent re-release construction only
+            body = store.get(storage_key)
+            digest = sha256_bytes(body)
+            if digest != expected_sha256:
+                raise ReleaseValidationError(
+                    f"media blob for {record.id} does not match its recorded content_hash"
+                )
+            relative_path = f"media/{storage_key}"
+            destination = root / relative_path
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            self._write(destination, body)
+            entries.append(
+                _FileEntry(
+                    path=relative_path,
+                    role="media_blobs",
+                    sha256=digest,
+                    size_bytes=len(body),
+                    media_type=str(mime_type),
+                    datasets=dataset_keys,
+                )
+            )
+            written.add(storage_key)
+        return entries
 
     def _write_ndjson(
         self,
@@ -371,21 +378,12 @@ class ReleaseBuilder:
         generated_at: datetime,
         entries: list[_FileEntry],
         published_snapshots: list[Snapshot],
-        record_dataset_by_id: dict[str, str],
+        raw_record_rows: list[dict[str, Any]],
     ) -> tuple[dict[str, Any], bytes]:
         dataset_by_key = {item.key: item for item in release_input.datasets}
-        counts = {
-            key: {"entity_count": 0, "source_record_count": 0, "projection_statement_count": 0}
-            for key in dataset_by_key
-        }
-        for record in release_input.source_records:
-            counts[record.source_key]["source_record_count"] += 1
-        for projection in release_input.projections:
-            for entity in projection.entities:
-                counts[entity.dataset_key]["entity_count"] += 1
-            for statement in projection.statements:
-                dataset_key = record_dataset_by_id[statement.source_record_id]
-                counts[dataset_key]["projection_statement_count"] += 1
+        record_counts = {key: 0 for key in dataset_by_key}
+        for row in raw_record_rows:
+            record_counts[row["dataset_key"]] += 1
 
         snapshot_by_source = {snapshot.source_key: snapshot for snapshot in published_snapshots}
         publication_dates: dict[str, str | None] = {}
@@ -411,15 +409,11 @@ class ReleaseBuilder:
         )
         all_entries = [*entries, checksums_entry]
 
-        single_dataset = release_input.datasets[0]
         manifest = {
             "release_id": release_id,
             "release_schema_version": self.versions.release_schema_version,
             "status": "PUBLISHED",
             "generated_at": utc_iso(generated_at),
-            "ftm_schema_version": self.versions.ftm_schema_version,
-            "mapping_version": single_dataset.mapping_version,
-            "normalization_version": single_dataset.normalization_version,
             "crawler_version": self.versions.crawler_version,
             "crawler_revision": self.versions.crawler_revision,
             "deterministic_id_method": self.versions.deterministic_id_method,
@@ -427,9 +421,7 @@ class ReleaseBuilder:
                 {
                     "key": key,
                     "version": snapshot_by_source[key].combined_manifest_sha256,
-                    "entity_count": counts[key]["entity_count"],
-                    "source_record_count": counts[key]["source_record_count"],
-                    "projection_statement_count": counts[key]["projection_statement_count"],
+                    "record_count": record_counts[key],
                     "publication_date": publication_dates.get(key),
                     "freshness_checked_at": utc_iso(generated_at),
                 }

@@ -1,0 +1,153 @@
+version: gh-gna-news-fields-v1
+# Every path here is exactly what GNA's own article pages assert -- Yoast JSON-LD (@type
+# NewsArticle) plus the WordPress theme's entry-content <div> -- transcribed faithfully, no
+# field padded with a null the source does not provide. This connector emits two record kinds:
+#
+#   NewsArticleRef -- a front-page link only: {canonical_url, headline}. Emitted on the
+#     bootstrap run (front page, no article bodies) and for any front-page article whose body
+#     this run did not fetch. The screening engine ignores this record_type entirely.
+#   NewsArticle -- the full article: the shared media NewsArticle payload the engine's
+#     ingest_news_release consumes, identical in shape to gh_myjoyonline_news's, plus one field
+#     GNA provides that MyJoy's RSS feed does not: `modified_at`.
+#
+# `content_hash` is not a native field: SourceRecord.content_sha256 already hashes the whole
+# native payload (surfaced as RawRecord.content_hash); a second hash inside the payload would
+# only invite the two to drift. `section` is not emitted separately -- GNA's articleSection
+# values (a genuine, clean section taxonomy, unlike MyJoy's mixed <category> elements) go into
+# `tags[]`, the field the engine consumes. See docs/media-source-gna.md.
+fields:
+  $.canonical_url:
+    expected_type: string
+    cardinality: {min: 1, max: 1}
+    required: true
+    disposition: retained
+    reason: >-
+      The article's identity key for this connector (publisher_native_key) and the basis for
+      cross-run duplicate/change detection. Taken from the page's own <link rel="canonical">
+      (GNA's is always the dated-path form with a trailing slash); only scheme/host lowercased,
+      query/fragment dropped -- see docs/media-source-gna.md's "Canonical URL".
+    coverage: {min: 1.0, max: 1.0}
+    safety_critical: true
+  $.headline:
+    expected_type: string
+    cardinality: {min: 1, max: 1}
+    required: true
+    disposition: retained
+    reason: >-
+      Publisher-stated article title, verbatim. For a NewsArticleRef it is the front-page link
+      text; for a NewsArticle it is the JSON-LD `headline`.
+    coverage: {min: 1.0, max: 1.0}
+  $.discovery_rank:
+    expected_type: integer
+    cardinality: {min: 1, max: 1}
+    required: true
+    disposition: retained
+    reason: >-
+      This record's 0-based position on GNA's front page at fetch time (0 = top). Retained so
+      the next run can read it off the published release and fetch the newest article pages
+      first, without a live pre-fetch. Provenance/scheduling metadata only -- the engine ignores
+      it.
+    coverage: {min: 1.0, max: 1.0}
+  $.discovered_url:
+    expected_type: string
+    cardinality: {min: 1, max: 1}
+    required: true
+    disposition: retained
+    reason: The URL this connector actually requested for the article page, retained for provenance.
+    coverage: {min: 1.0, max: 1.0}
+    record_kinds: [NewsArticle]
+  $.source_native_id:
+    expected_type: string
+    cardinality: {min: 1, max: 1}
+    required: true
+    disposition: retained
+    reason: >-
+      GNA exposes no numeric post id in the article HTML; the canonical URL is the stable
+      publisher-native identifier and is retained here for provenance parity with other sources.
+    coverage: {min: 1.0, max: 1.0}
+    record_kinds: [NewsArticle]
+  $.published_at:
+    expected_type: string
+    cardinality: {min: 1, max: 1}
+    required: true
+    disposition: retained
+    reason: >-
+      JSON-LD `datePublished`, parsed from ISO 8601 to UTC ISO 8601; never invented when the
+      page omits it (such a page is skipped, not defaulted).
+    coverage: {min: 1.0, max: 1.0}
+    record_kinds: [NewsArticle]
+  $.modified_at:
+    expected_type: string
+    cardinality: {min: 0, max: 1}
+    required: false
+    disposition: retained
+    reason: >-
+      JSON-LD `dateModified` (falling back to the <meta property="article:modified_time">),
+      parsed to UTC ISO 8601. GNA publishes a real last-modified time per article; MyJoy's RSS
+      feed does not, so this field is present here and deliberately absent from
+      gh-myjoyonline-fields-v1. Retained for provenance -- the engine's version detection keys
+      on the crawler content_hash, not this field.
+    coverage: {min: 0.0, max: 1.0}
+    record_kinds: [NewsArticle]
+  $.article_text:
+    expected_type: string
+    cardinality: {min: 1, max: 1}
+    required: true
+    disposition: retained
+    reason: >-
+      The theme's entry-content <div>, HTML markup stripped to plain paragraph-joined text
+      (script/style/figure captions discarded, entities decoded) -- acquisition-level
+      normalization only, never summarized or rewritten. See docs/media-source-gna.md's
+      "Content normalization".
+    coverage: {min: 1.0, max: 1.0}
+    record_kinds: [NewsArticle]
+  $.language:
+    expected_type: string
+    cardinality: {min: 1, max: 1}
+    required: true
+    disposition: retained
+    reason: JSON-LD `inLanguage` (e.g. "en-US"); defaults to "en" only when the page omits it.
+    coverage: {min: 1.0, max: 1.0}
+    record_kinds: [NewsArticle]
+  $.authors[]:
+    expected_type: string
+    cardinality: {min: 0, max: 5}
+    required: false
+    disposition: retained
+    reason: >-
+      JSON-LD `author.name` -- observed as the single value "GNA" (the agency) on every article
+      this session; the individual byline ("By X") stays inside article_text where the publisher
+      places it. Kept as a list without inventing multi-author splitting.
+    coverage: {min: 0.0, max: 1.0}
+    record_kinds: [NewsArticle]
+  $.tags[]:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: >-
+      JSON-LD `articleSection` values verbatim (e.g. "Headline", "Politics"). GNA's are a clean
+      section taxonomy; they land in `tags[]` because that is the field the engine's
+      ingest_news_release reads, with no attempt to re-split "section" from "tag".
+    coverage: {min: 0.0, max: 1.0}
+    record_kinds: [NewsArticle]
+  $.lead_image_url:
+    expected_type: string
+    cardinality: {min: 0, max: 1}
+    required: false
+    disposition: retained
+    reason: >-
+      The article's <meta property="og:image"> URL. Metadata only, by deliberate scope decision
+      (this milestone stops at the crawler's RawRecord contract) -- no image bytes are downloaded.
+    coverage: {min: 0.0, max: 1.0}
+    record_kinds: [NewsArticle]
+  $.image_urls[]:
+    expected_type: string
+    cardinality: {min: 0, max: 10}
+    required: false
+    disposition: retained
+    reason: >-
+      Currently the single og:image URL; kept as a list for shape parity with
+      gh-myjoyonline-fields-v1. Metadata only, same scope decision as lead_image_url.
+    coverage: {min: 0.0, max: 1.0}
+    record_kinds: [NewsArticle]

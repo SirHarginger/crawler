@@ -1,32 +1,46 @@
 key: us_ofac_sdn
-title: US OFAC Specially Designated Nationals and Blocked Persons List
-publisher_authority: US Department of the Treasury, Office of Foreign Assets Control
+name: US OFAC Specially Designated Nationals and Blocked Persons List
+publisher: US Department of the Treasury, Office of Foreign Assets Control
+jurisdiction: international
+category: sanctions
+authority_tier: AUTHORITATIVE
+official: true
 legal_basis: contractual
-risk_semantics: sanction
-expected_cadence: conditional_polling
-freshness_slo_hours: 2
-anomaly_threshold: 0.15
 distribution_restriction: public
 redistribution_basis: Primary publisher public record; operational review still required
 dataset_scope: Specially Designated Nationals and Blocked Persons as supplied by the publisher
+connector_type: xml
+# Ghana time (src/screening_crawler/scheduling.py): a cheap "has it changed?" check every
+# 2 hours, and always checked successfully in the three hours before 07:00.
+schedule: {check_every: 2h, ready_by: "07:00"}
+priority: 20
+enabled: true
+change_detection: etag_last_modified
+freshness_slo_hours: 2
+anomaly_threshold: 0.15
 parser_version: ofac-sdn-xml-v1
-mapping_version: ofac-sdn-ftm-v1
-normalization_version: base-v1
-layer_1_5_enabled: true
-layer_1_5_justification: OFAC separates the sanctioned party from its program/list membership and identifier records, which FollowTheMoney flattens.
-source_endpoint: https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/SDN.XML
-source_format: >-
-  OFAC SDN XML. Endpoint verified live 2026-08-06 (302-redirects to a signed,
-  time-limited S3 export URL; the redirect must be followed, never hardcoded
-  or cached). Element structure below (sdnList/sdnEntry with uid,
-  firstName/lastName, sdnType, programList, akaList, addressList, idList,
-  dateOfBirthList, nationalityList, remarks) is built from OFAC's long-
-  published, stable SDN XML schema, but this session could not independently
-  re-verify current field names against live content -- the file is tens of
-  megabytes and the fetch tool timed out retrieving it. Confirm field names
-  against a live capture (`screening-crawler record-fixture us_ofac_sdn`)
-  before the first production crawl. sdnType values other than
-  Individual/Entity (Vessel, Aircraft) are not modelled and quarantine the
-  snapshot rather than being silently mapped or dropped. idList[].idType and
-  idList[].idNumber are retained, not yet mapped into the matching
-  projection, pending calibration.
+# Endpoint verified live 2026-08-06 (302-redirects to a signed, time-limited S3 export URL;
+# the redirect must be followed, never hardcoded or cached). All four real sdnType values
+# (Individual, Entity, Vessel, Aircraft) are modelled as of 2026-08-28 -- confirmed against the
+# real, current live export (19,319 entries: 7,516 / 9,921 / 1,540 / 342). A genuinely
+# unsupported sdnType still quarantines the snapshot rather than being silently mapped or
+# dropped.
+base_url: https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/SDN.XML
+expected_content_type: application/xml
+
+# Collector settings (docs/decisions/collectors-from-configuration.md). crawler.py still wins
+# while it exists; these settings are proven against it record by record before it is removed.
+acquire:
+  collector: file
+extract:
+  format: xml
+  records: [sdnEntry]
+  kind: {field: sdnType, allowed: [Individual, Entity, Vessel, Aircraft]}
+  key: uid
+  locator: "/sdnEntry[uid={key}]"
+  empty_message: OFAC SDN snapshot contains no designation records
+  shape:
+    text: [uid, firstName, lastName, sdnType, remarks, title]
+    lists: {programList: program, akaList: aka, addressList: address, idList: id,
+            dateOfBirthList: dateOfBirthItem, nationalityList: nationality,
+            citizenshipList: citizenship, placeOfBirthList: placeOfBirthItem}

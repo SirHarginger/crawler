@@ -5,10 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from datasets.un_sc_consolidated.crawler import adapter
+from datasets.un_sc_consolidated.crawler import connector
 from screening_crawler.acquisition import Acquirer, FetchResponse, SnapshotAssembler
 from screening_crawler.model import CompletenessEvidence, CompletenessKind, DistributionRestriction
-from screening_crawler.normalization import AdditiveNormalizer
 from screening_crawler.pipeline import DatasetBuild, process_snapshot
 from screening_crawler.storage import MemoryBlobStore
 
@@ -26,10 +25,10 @@ def captured(fixture_bytes: bytes):
     artifact = Acquirer(
         store,
         crawler_version="test-v1",
-        parser_version=adapter.parser.version,
+        parser_version=connector.parser.version,
         runtime_version="test-runtime",
     ).capture_response(
-        source_key=adapter.metadata.key,
+        source_key=connector.metadata.key,
         response=FetchResponse(
             request_url="fixture://un/synthetic.xml",
             status=200,
@@ -39,7 +38,7 @@ def captured(fixture_bytes: bytes):
         retrieved_at=FIXED_TIME,
         restriction=DistributionRestriction.PUBLIC,
     )
-    assembler = SnapshotAssembler(adapter.metadata.key, expected_parts=1)
+    assembler = SnapshotAssembler(connector.metadata.key, expected_parts=1)
     assembler.add(artifact)
     snapshot = assembler.finalize(
         CompletenessEvidence(CompletenessKind.SINGLE_FILE, {"fixture": True})
@@ -50,11 +49,4 @@ def captured(fixture_bytes: bytes):
 @pytest.fixture
 def dataset_build(captured) -> DatasetBuild:
     store, _artifact, snapshot = captured
-    return process_snapshot(
-        adapter,
-        snapshot,
-        store,
-        observed_at=FIXED_TIME,
-        normalizer=AdditiveNormalizer("base-v1"),
-    )
-
+    return process_snapshot(connector, snapshot, store, observed_at=FIXED_TIME)

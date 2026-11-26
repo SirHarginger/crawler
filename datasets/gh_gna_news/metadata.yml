@@ -1,0 +1,91 @@
+key: gh_gna_news
+name: Ghana News Agency -- front-page news
+publisher: Ghana News Agency
+jurisdiction: gh
+category: news
+authority_tier: RELIABLE_MEDIA
+official: false
+legal_basis: informational
+distribution_restriction: public
+redistribution_basis: >-
+  Ghana News Agency's own public website (https://gna.org.gh/). robots.txt (checked live
+  2026-09-02) is Yoast-standard permissive: only /web/wp-admin/, /?s=, /page/*/?s=, /search/,
+  /wp-json/ and /?rest_route= are disallowed for all agents -- the front page, dated article
+  pages and the WordPress core sitemap are all allowed. No llms.txt, no ai.txt, no
+  AI-bot-specific User-agent block and no Content-Signal / LLM-Policy directive of any kind
+  (the domain www.ghananewsagency.org that carries an "LLM-Policy" line is an unrelated parked
+  GoDaddy for-sale listing, not GNA -- verified live). GNA is a state news agency; RELIABLE_MEDIA
+  per docs/source-registry.md's trust model, not AUTHORITATIVE: this connector can only ever
+  produce evidence that supports a screening-engine claim, never one that independently
+  establishes a canonical PEP or sanctions fact on its own say-so. See
+  docs/media-crawler-source-audit.md and docs/media-source-gna.md.
+dataset_scope: >-
+  The article links on GNA's front page (https://gna.org.gh/) -- roughly 90 recently published
+  articles at fetch time, of which this connector fetches the newest 20 article pages per run
+  for full body text. This is NOT a complete historical archive of GNA's corpus: older articles
+  roll off the front page as new ones are published, and an article's absence from a later
+  fetch must never be read as the publisher deleting or retracting it (see
+  docs/media-source-gna.md's "What this source is not"). Two-phase acquisition (front page this
+  run -> article bodies next run), the same one-connector pattern gh_parliament uses for its
+  roster then per-member profile pages.
+connector_type: html
+schedule: every_2_hours
+priority: 150
+enabled: true
+change_detection: content_hash
+# A multi-artifact HTML crawl (front page + up to 20 article pages) is never an unambiguous
+# whole-source 304, so this connector uses per-record content-hash diffing (the shared
+# release-to-release diff engine keyed on (record_kind, canonical_url)), not the HTTP
+# conditional-GET short-circuit gh_myjoyonline_news's single RSS fetch can use.
+freshness_slo_hours: 12
+# A rolling front-page window turns over substantially between polls -- normal publication
+# volume, not an anomaly -- so this source uses the same deliberately high anomaly threshold
+# gh_myjoyonline_news uses rather than a tight authoritative-source one. Documented, not copied
+# silently.
+anomaly_threshold: 0.9
+# 20 article-page fetches per run after the front page: a conservative politeness delay upper
+# bound per request, the same mechanism gh_parliament uses for its per-member fetches.
+request_pacing_seconds: 0.5
+parser_version: gh-gna-news-html-v1
+base_url: https://gna.org.gh/
+expected_content_type: text/html
+
+# Collector settings (docs/decisions/collectors-from-configuration.md), replacing crawler.py's
+# two-phase acquisition, which had stalled since 26 Oct 2026: it chose article pages from the
+# last published release, those articles had left the front page, so every run parsed zero and
+# nothing new was published. The page_index collector reads the front page and fetches the new
+# articles it links in the same run. Same record kinds and field names as before, so
+# screening-engine's news ingestion (media/articles.py) needs no change.
+acquire:
+  collector: page_index
+  replaces_crawler_py: true
+  item_links: "h2.entry-title a, h3.entry-title a, h4.entry-title a"
+  item_url_pattern: '^https://gna\.org\.gh/20\d{2}/(0[1-9]|1[0-2])/[a-z0-9][a-z0-9-]*/$'
+  max_new_items_per_run: 20
+extract:
+  format: html
+  item_kind: NewsArticle
+  ref_kind: NewsArticleRef
+  ref_fields: {url: canonical_url, title: headline, rank: discovery_rank}
+  key_field: canonical_url
+  valid_from_field: published_at
+  required: [canonical_url, headline, published_at, article_text]
+  empty_message: gh_gna_news produced no article links from a fetched front page
+  fields:
+    canonical_url:
+      - {css: "link[rel=canonical]", attr: href, as: url,
+         pattern: '^(https://gna\.org\.gh/20\d{2}/(?:0[1-9]|1[0-2])/[a-z0-9][a-z0-9-]*/)$'}
+      - {request: url, as: url}
+    discovered_url: {request: url}
+    source_native_id: {field: canonical_url}
+    headline: {jsonld: headline}
+    published_at: {jsonld: datePublished, as: utc_datetime}
+    modified_at:
+      - {jsonld: dateModified, as: utc_datetime}
+      - {css: "meta[property='article:modified_time']", attr: content, as: utc_datetime}
+    article_text: {css: "div.entry-content", as: paragraphs, min_length: 120}
+    language: [{jsonld: inLanguage}, {value: en}]
+    authors: [{jsonld: author.name, many: true}, {jsonld: author, many: true}]
+    tags: {jsonld: articleSection, many: true}
+    lead_image_url: {css: "meta[property='og:image']", attr: content, as: url}
+    image_urls: {css: "meta[property='og:image']", attr: content, as: url, many: true}

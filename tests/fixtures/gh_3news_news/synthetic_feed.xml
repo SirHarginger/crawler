@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <channel>
+    <title><![CDATA[3News]]></title>
+    <link>https://3news.com</link>
+    <description><![CDATA[Synthetic feed]]></description>
+    <language>en-us</language>
+    <lastBuildDate>Wed, 04 Mar 2099 09:20:00 GMT</lastBuildDate>
+  <item>
+    <title><![CDATA[Synthetic Minister commissions placeholder development office]]></title>
+    <link>https://3news.com/news/synthetic-minister-commissions-office</link>
+    <description><![CDATA[A one-sentence synthetic excerpt.]]></description>
+    <pubDate>Mon, 02 Mar 2099 09:15:00 GMT</pubDate>
+    <author>ama@example.invalid (Ama Synthetic)</author>
+    <guid isPermaLink="true">https://3news.com/news/synthetic-minister-commissions-office</guid>
+    <category><![CDATA[News]]></category>
+    <enclosure url="https://media.3news.com/synthetic-office.jpg" length="0" type="image/jpeg" />
+  </item>
+  <item>
+    <title><![CDATA[Faketown court adjourns synthetic case]]></title>
+    <link>https://3news.com/news/synthetic-court-adjourns-case</link>
+    <description><![CDATA[Another synthetic excerpt.]]></description>
+    <pubDate>Tue, 03 Mar 2099 07:05:00 GMT</pubDate>
+    <author>editorial@3news.com (3News Editorial Team)</author>
+    <guid isPermaLink="true">https://3news.com/news/synthetic-court-adjourns-case</guid>
+    <category><![CDATA[News]]></category>
+  </item>
+  <item>
+    <title><![CDATA[Synthetic thin stub]]></title>
+    <link>https://3news.com/news/synthetic-thin</link>
+    <description><![CDATA[Thin.]]></description>
+    <pubDate>Tue, 03 Mar 2099 08:00:00 GMT</pubDate>
+    <author>editorial@3news.com (3News Editorial Team)</author>
+    <guid isPermaLink="true">https://3news.com/news/synthetic-thin</guid>
+    <category><![CDATA[News]]></category>
+  </item>
+  <item>
+    <title><![CDATA[Synthetic no body]]></title>
+    <link>https://3news.com/news/synthetic-no-body</link>
+    <description><![CDATA[No body.]]></description>
+    <pubDate>Tue, 03 Mar 2099 09:00:00 GMT</pubDate>
+    <guid isPermaLink="true">https://3news.com/news/synthetic-no-body</guid>
+    <category><![CDATA[News]]></category>
+  </item>
+  <item>
+    <title><![CDATA[Synthetic only in feed]]></title>
+    <link>https://3news.com/sports/synthetic-only-in-feed</link>
+    <description><![CDATA[Only a feed link this run.]]></description>
+    <pubDate>Tue, 03 Mar 2099 10:00:00 GMT</pubDate>
+    <author>mandela@example.invalid (Mandela Synthetic)</author>
+    <guid isPermaLink="true">https://3news.com/sports/synthetic-only-in-feed</guid>
+    <category><![CDATA[Sports]]></category>
+  </item>
+  <item>
+    <title><![CDATA[Admin route should be ignored]]></title>
+    <link>https://3news.com/admin/dashboard</link>
+    <description><![CDATA[robots-disallowed prefix.]]></description>
+    <pubDate>Tue, 03 Mar 2099 11:00:00 GMT</pubDate>
+    <guid isPermaLink="true">https://3news.com/admin/dashboard</guid>
+  </item>
+  </channel>
+</rss>

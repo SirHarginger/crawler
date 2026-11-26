@@ -47,9 +47,14 @@ def read_role_rows(release_dir: Path, manifest: dict[str, Any], role: str) -> It
                     yield json.loads(line)
 
 
-def read_entities(release_dir: Path) -> list[dict[str, Any]]:
+def read_raw_records(release_dir: Path) -> Iterator[dict[str, Any]]:
+    """Streams `raw_records.ndjson` rows -- never materializes the release as a list. The
+    record-diff engine (record_diff.py) only ever needs `record_type`/`source_record_id`/
+    `content_hash` per row, so this deliberately stays a thin passthrough rather than a second
+    place that decides what a caller "should" need.
+    """
     manifest = read_manifest(release_dir)
-    return list(read_role_rows(release_dir, manifest, "entities"))
+    yield from read_role_rows(release_dir, manifest, "raw_records")
 
 
 def dataset_entry(manifest: dict[str, Any], dataset_key: str) -> dict[str, Any] | None:
@@ -58,3 +63,19 @@ def dataset_entry(manifest: dict[str, Any], dataset_key: str) -> dict[str, Any] 
             result: dict[str, Any] = entry
             return result
     return None
+
+
+def read_release_pointer(output_root: Path, source_key: str) -> Path | None:
+    """Resolve `<output_root>/.pointers/<source_key>.json` to the most recently published
+    release directory for that source, or None if no release has ever been published (or the
+    pointer's release directory has since gone missing). Shared by `run.py` (diffing a new
+    release against the previous one) and any connector that wants to read its own dataset's
+    last release without duplicating this lookup -- see `datasets/gh_parliament/crawler.py`'s
+    two-phase roster-then-enrichment design.
+    """
+    path = output_root / ".pointers" / f"{source_key}.json"
+    if not path.is_file():
+        return None
+    data = json.loads(path.read_text(encoding="utf-8"))
+    release_dir = output_root / data["release_id"]
+    return release_dir if release_dir.is_dir() else None

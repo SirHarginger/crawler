@@ -1,0 +1,474 @@
+# Field inventory for gh_bog_notices (docs/field-inventory.md). Drafted on 2026-11-01 from a live
+# collection by tools/draft_fields.py and reviewed path by path: every field is kept exactly as
+# published (`retained`); none is mapped by screening-engine yet. Owner/compliance review of the
+# legal meaning of these fields is still to come.
+version: gh_bog_notices-fields-v1
+fields:
+  $._links.about[].href:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 2
+    required: false
+    disposition: retained
+    reason: Kept as published by the configured collector; not yet mapped by the engine (draft, review
+      before use).
+    coverage:
+      min: 0.0
+      max: 1.0
+  $._links.author[].embeddable:
+    expected_type: boolean
+    cardinality:
+      min: 0
+      max: 2
+    required: false
+    disposition: retained
+    reason: Kept as published by the configured collector; not yet mapped by the engine (draft, review
+      before use).
+    coverage:
+      min: 0.0
+      max: 1.0
+  $._links.author[].href:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 2
+    required: false
+    disposition: retained
+    reason: Kept as published by the configured collector; not yet mapped by the engine (draft, review
+      before use).
+    coverage:
+      min: 0.0
+      max: 1.0
+  $._links.collection[].href:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 2
+    required: false
+    disposition: retained
+    reason: Kept as published by the configured collector; not yet mapped by the engine (draft, review
+      before use).
+    coverage:
+      min: 0.0
+      max: 1.0
+  $._links.curies[].href:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 2
+    required: false
+    disposition: retained
+    reason: Kept as published by the configured collector; not yet mapped by the engine (draft, review
+      before use).
+    coverage:
+      min: 0.0
+      max: 1.0
+  $._links.curies[].name:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 2
+    required: false
+    disposition: retained
+    reason: Kept as published by the configured collector; not yet mapped by the engine (draft, review
+      before use).
+    coverage:
+      min: 0.0
+      max: 1.0
+  $._links.curies[].templated:
+    expected_type: boolean
+    cardinality:
+      min: 0
+      max: 2
+    required: false
+    disposition: retained
+    reason: Kept as published by the configured collector; not yet mapped by the engine (draft, review
+      before use).
+    coverage:
+      min: 0.0
+      max: 1.0
+  $._links.predecessor-version[].href:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 2
+    required: false
+    disposition: retained
+    reason: Kept as published by the configured collector; not yet mapped by the engine (draft, review
+      before use).
+    coverage:
+      min: 0.0
+      max: 1.0
+  $._links.predecessor-version[].id:
+    expected_type: integer
+    cardinality:
+      min: 0
+      max: 2
+    required: false
+    disposition: retained
+    reason: Kept as published by the configured collector; not yet mapped by the engine (draft, review
+      before use).
+    coverage:
+      min: 0.0
+      max: 1.0
+  $._links.self[].href:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 2
+    required: false
+    disposition: retained
+    reason: Kept as published by the configured collector; not yet mapped by the engine (draft, review
+      before use).
+    coverage:
+      min: 0.0
+      max: 1.0
+  $._links.version-history[].count:
+    expected_type: integer
+    cardinality:
+      min: 0
+      max: 2
+    required: false
+    disposition: retained
+    reason: Kept as published by the configured collector; not yet mapped by the engine (draft, review
+      before use).
+    coverage:
+      min: 0.0
+      max: 1.0
+  $._links.version-history[].href:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 2
+    required: false
+    disposition: retained
+    reason: Kept as published by the configured collector; not yet mapped by the engine (draft, review
+      before use).
+    coverage:
+      min: 0.0
+      max: 1.0
+  $._links.wp:attachment[].href:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 2
+    required: false
+    disposition: retained
+    reason: Kept as published by the configured collector; not yet mapped by the engine (draft, review
+      before use).
+    coverage:
+      min: 0.0
+      max: 1.0
+  $._links.wp:featuredmedia[].embeddable:
+    expected_type: boolean
+    cardinality:
+      min: 0
+      max: 2
+    required: false
+    disposition: retained
+    reason: Kept as published by the configured collector; not yet mapped by the engine (draft, review
+      before use).
+    coverage:
+      min: 0.0
+      max: 1.0
+  $._links.wp:featuredmedia[].href:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 2
+    required: false
+    disposition: retained
+    reason: Kept as published by the configured collector; not yet mapped by the engine (draft, review
+      before use).
+    coverage:
+      min: 0.0
+      max: 1.0
+  $._links.wp:term[].embeddable:
+    expected_type: boolean
+    cardinality:
+      min: 0
+      max: 4
+    required: false
+    disposition: retained
+    reason: Kept as published by the configured collector; not yet mapped by the engine (draft, review
+      before use).
+    coverage:
+      min: 0.0
+      max: 1.0
+  $._links.wp:term[].href:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 4
+    required: false
+    disposition: retained
+    reason: Kept as published by the configured collector; not yet mapped by the engine (draft, review
+      before use).
+    coverage:
+      min: 0.0
+      max: 1.0
+  $._links.wp:term[].taxonomy:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 4
+    required: false
+    disposition: retained
+    reason: Kept as published by the configured collector; not yet mapped by the engine (draft, review
+      before use).
+    coverage:
+      min: 0.0
+      max: 1.0
+  $.acf[]:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 1
+    required: false
+    disposition: retained
+    reason: Kept as published by the configured collector; not yet mapped by the engine (draft, review
+      before use).
+    coverage:
+      min: 0.0
+      max: 1.0
+  $.author:
+    expected_type: integer
+    cardinality:
+      min: 0
+      max: 2
+    required: false
+    disposition: retained
+    reason: Kept as published by the configured collector; not yet mapped by the engine (draft, review
+      before use).
+    coverage:
+      min: 0.0
+      max: 1.0
+  $.categories[]:
+    expected_type: integer
+    cardinality:
+      min: 0
+      max: 2
+    required: false
+    disposition: retained
+    reason: Kept as published by the configured collector; not yet mapped by the engine (draft, review
+      before use).
+    coverage:
+      min: 0.0
+      max: 1.0
+  $.content.protected:
+    expected_type: boolean
+    cardinality:
+      min: 0
+      max: 2
+    required: false
+    disposition: retained
+    reason: Kept as published by the configured collector; not yet mapped by the engine (draft, review
+      before use).
+    coverage:
+      min: 0.0
+      max: 1.0
+  $.content.rendered:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 2
+    required: false
+    disposition: retained
+    reason: Kept as published by the configured collector; not yet mapped by the engine (draft, review
+      before use).
+    coverage:
+      min: 0.0
+      max: 1.0
+  $.date:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 2
+    required: false
+    disposition: retained
+    reason: Kept as published by the configured collector; not yet mapped by the engine (draft, review
+      before use).
+    coverage:
+      min: 0.0
+      max: 1.0
+  $.date_gmt:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 2
+    required: false
+    disposition: retained
+    reason: Kept as published by the configured collector; not yet mapped by the engine (draft, review
+      before use).
+    coverage:
+      min: 0.0
+      max: 1.0
+  $.excerpt.protected:
+    expected_type: boolean
+    cardinality:
+      min: 0
+      max: 2
+    required: false
+    disposition: retained
+    reason: Kept as published by the configured collector; not yet mapped by the engine (draft, review
+      before use).
+    coverage:
+      min: 0.0
+      max: 1.0
+  $.excerpt.rendered:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 2
+    required: false
+    disposition: retained
+    reason: Kept as published by the configured collector; not yet mapped by the engine (draft, review
+      before use).
+    coverage:
+      min: 0.0
+      max: 1.0
+  $.featured_media:
+    expected_type: integer
+    cardinality:
+      min: 0
+      max: 2
+    required: false
+    disposition: retained
+    reason: Kept as published by the configured collector; not yet mapped by the engine (draft, review
+      before use).
+    coverage:
+      min: 0.0
+      max: 1.0
+  $.guid.rendered:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 2
+    required: false
+    disposition: retained
+    reason: Kept as published by the configured collector; not yet mapped by the engine (draft, review
+      before use).
+    coverage:
+      min: 0.0
+      max: 1.0
+  $.id:
+    expected_type: integer
+    cardinality:
+      min: 1
+      max: 1
+    required: true
+    disposition: retained
+    reason: The publisher's own key for the record.
+    coverage:
+      min: 1.0
+      max: 1.0
+    safety_critical: true
+  $.link:
+    expected_type: string
+    cardinality:
+      min: 1
+      max: 1
+    required: true
+    disposition: retained
+    reason: The publisher's own key for the record.
+    coverage:
+      min: 1.0
+      max: 1.0
+    safety_critical: true
+  $.modified:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 2
+    required: false
+    disposition: retained
+    reason: Kept as published by the configured collector; not yet mapped by the engine (draft, review
+      before use).
+    coverage:
+      min: 0.0
+      max: 1.0
+  $.modified_gmt:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 2
+    required: false
+    disposition: retained
+    reason: Kept as published by the configured collector; not yet mapped by the engine (draft, review
+      before use).
+    coverage:
+      min: 0.0
+      max: 1.0
+  $.slug:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 2
+    required: false
+    disposition: retained
+    reason: Kept as published by the configured collector; not yet mapped by the engine (draft, review
+      before use).
+    coverage:
+      min: 0.0
+      max: 1.0
+  $.status:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 2
+    required: false
+    disposition: retained
+    reason: Kept as published by the configured collector; not yet mapped by the engine (draft, review
+      before use).
+    coverage:
+      min: 0.0
+      max: 1.0
+  $.tags[]:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 1
+    required: false
+    disposition: retained
+    reason: Kept as published by the configured collector; not yet mapped by the engine (draft, review
+      before use).
+    coverage:
+      min: 0.0
+      max: 1.0
+  $.template:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 2
+    required: false
+    disposition: retained
+    reason: Kept as published by the configured collector; not yet mapped by the engine (draft, review
+      before use).
+    coverage:
+      min: 0.0
+      max: 1.0
+  $.title.rendered:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 2
+    required: false
+    disposition: retained
+    reason: Kept as published by the configured collector; not yet mapped by the engine (draft, review
+      before use).
+    coverage:
+      min: 0.0
+      max: 1.0
+  $.type:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 2
+    required: false
+    disposition: retained
+    reason: Kept as published by the configured collector; not yet mapped by the engine (draft, review
+      before use).
+    coverage:
+      min: 0.0
+      max: 1.0

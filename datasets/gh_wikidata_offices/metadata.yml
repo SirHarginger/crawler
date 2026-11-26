@@ -1,0 +1,44 @@
+key: gh_wikidata_offices
+name: Wikidata -- Ghana public-office holders
+publisher: Wikidata (Wikimedia Foundation), via the QLever SPARQL endpoint
+jurisdiction: gh
+category: public_office
+authority_tier: OPEN_DATA
+official: false
+legal_basis: informational
+distribution_restriction: public
+redistribution_basis: >-
+  Wikidata statements are CC0 (public domain dedication). Discovery reads them through QLever
+  (https://qlever.dev/api/wikidata, University of Freiburg), whose host publishes no robots.txt
+  restriction; Wikidata's own query service is never used because query.wikidata.org/robots.txt
+  disallows /sparql (checked 2026-10-15). Images come from Wikimedia Commons: thumbnails from
+  upload.wikimedia.org (robots disallows only /wikipedia/commons/archive/) and licence/author
+  from the file's description page (/wiki/File:..., not disallowed). Each image keeps its own
+  Commons licence and attribution, recorded per image; an image without a stated licence is
+  not published.
+dataset_scope: >-
+  Position-held (P39) statements of every human who held a Ghana-scoped office (position
+  country or jurisdiction = Ghana: Parliament of every republic, ministers, judges, Inspectors
+  General of Police, Attorneys General, Ghana's ambassadors and high commissioners, district
+  chief executives, and the foreign diplomats accredited to Ghana) or who is a Ghanaian citizen,
+  plus chief executive / chairperson / board / director roles recorded on Ghanaian
+  organizations; the persons, offices and institutions those statements name; for the same
+  people, their stated relatives (father, mother, spouse, child, sibling, relative), employers,
+  what they own, and their honorific and noble titles, each with the other party's own item id;
+  and the Commons photograph or logo Wikidata attaches to each. OPEN_DATA: a community-maintained reference that
+  broadens and dates public-office coverage. It never establishes a canonical PEP fact on its own
+  -- the engine records it as public-office history with its source tier visible. A statement's
+  absence from a later run is never read as a departure.
+connector_type: json
+# Ghana time (src/screening_crawler/scheduling.py): hundreds of requests a run, so only
+# in Ghana's night, when the publisher's servers are quiet.
+schedule: {check_every: 7d, window: "00:00-05:00"}
+priority: 95
+enabled: true
+change_detection: content_hash
+freshness_slo_hours: 336
+anomaly_threshold: 0.3
+request_pacing_seconds: 0.6
+parser_version: gh-wikidata-offices-v2
+base_url: https://qlever.dev/api/wikidata
+expected_content_type: application/sparql-results+json

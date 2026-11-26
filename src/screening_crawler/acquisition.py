@@ -23,6 +23,10 @@ from .storage import BlobStore
 class FetchRequest:
     url: str
     headers: dict[str, str]
+    # An enrichment fetch (e.g. one portrait among hundreds) whose failure must not fail the
+    # run: run.py skips it and records the URL in the completeness evidence. Required requests
+    # keep the all-or-nothing contract a complete snapshot depends on.
+    optional: bool = False
 
 
 @dataclass(frozen=True, slots=True)

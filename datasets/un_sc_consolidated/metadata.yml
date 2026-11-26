@@ -1,31 +1,50 @@
 key: un_sc_consolidated
-title: United Nations Security Council Consolidated List
-publisher_authority: United Nations Security Council
+name: United Nations Security Council Consolidated List
+publisher: United Nations Security Council
+jurisdiction: international
+category: sanctions
+authority_tier: AUTHORITATIVE
+official: true
 legal_basis: binding
-risk_semantics: sanction
-expected_cadence: conditional_polling
-freshness_slo_hours: 2
-anomaly_threshold: 0.15
 distribution_restriction: public
 redistribution_basis: Primary publisher public record; operational review still required
 dataset_scope: Consolidated Security Council designations as supplied by the publisher
+connector_type: xml
+# Ghana time (src/screening_crawler/scheduling.py): a cheap "has it changed?" check every
+# 2 hours, and always checked successfully in the three hours before 07:00.
+schedule: {check_every: 2h, ready_by: "07:00"}
+priority: 10
+enabled: true
+change_detection: etag_last_modified
+freshness_slo_hours: 2
+anomaly_threshold: 0.15
 parser_version: un-xml-v2
-mapping_version: un-ftm-v2
-normalization_version: base-v1
-layer_1_5_enabled: true
-layer_1_5_justification: The publisher carries list type and committee context that FollowTheMoney flattens.
-source_endpoint: https://scsanctions.un.org/resources/xml/en/consolidated.xml
-source_format: >-
-  UN consolidated-list XML. Verified live twice: 2026-08-06 (endpoint reachability,
-  INDIVIDUALS-only) and again 2026-08-07 as part of the Live Reference Data Platform v1
-  milestone, this time fetching and fully parsing/normalizing/validating the complete
-  document end to end (736 individuals, 275 entities, zero field-coverage quarantine).
-  This URL 302-redirects to a signed, time-limited blob URL (must be followed, not
-  hardcoded); root element CONSOLIDATED_LIST, dateGenerated attribute. Both INDIVIDUALS
-  and ENTITIES record shapes are now confirmed live and covered by fields.yml (un-fields-v2),
-  including previously-unobserved fields: TITLE, DESIGNATION, GENDER, NAME_ORIGINAL_SCRIPT,
-  multi-valued INDIVIDUAL_DOCUMENT (up to 14 observed on one real record) and
-  INDIVIDUAL_PLACE_OF_BIRTH (up to 5 observed), LAST_REVIEWED_ON (entities)/LAST_DAY_UPDATED,
-  and full STREET/STATE_PROVINCE/ZIP_CODE address detail. See PROGRESS.md's "Live Reference
-  Data Platform v1" entry for exactly how this was verified.
+# Verified live twice: 2026-08-06 (endpoint reachability, INDIVIDUALS-only) and again
+# 2026-08-07, this time fetching and fully parsing/validating the complete document end to
+# end (736 individuals, 275 entities, zero field-coverage quarantine). This URL 302-redirects
+# to a signed, time-limited blob URL (must be followed, not hardcoded); root element
+# CONSOLIDATED_LIST, dateGenerated attribute.
+base_url: https://scsanctions.un.org/resources/xml/en/consolidated.xml
+expected_content_type: application/xml
 
+# Collector settings (docs/decisions/collectors-from-configuration.md). crawler.py still wins
+# while it exists; these settings are proven against it record by record before it is removed.
+acquire:
+  collector: file
+extract:
+  format: xml
+  records: [INDIVIDUAL, ENTITY]
+  structure:
+    CONSOLIDATED_LIST: [INDIVIDUALS, ENTITIES]
+    INDIVIDUALS: [INDIVIDUAL]
+    ENTITIES: [ENTITY]
+  kind: {from_tag: true}
+  key: DATAID
+  locator: "/{tag}[DATAID={key}]"
+  empty_message: UN snapshot contains no designation records
+  shape:
+    text: [DATAID, VERSIONNUM, FIRST_NAME, SECOND_NAME, THIRD_NAME, FOURTH_NAME, UN_LIST_TYPE,
+           REFERENCE_NUMBER, LISTED_ON, COMMENTS1, GENDER]
+    repeated: [INDIVIDUAL_ALIAS, INDIVIDUAL_ADDRESS, ENTITY_ALIAS, ENTITY_ADDRESS,
+               INDIVIDUAL_DATE_OF_BIRTH, NATIONALITY, INDIVIDUAL_DOCUMENT,
+               INDIVIDUAL_PLACE_OF_BIRTH]

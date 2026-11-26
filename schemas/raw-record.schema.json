@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:screening-crawler:schema:raw-record:1",
+  "title": "RawRecord -- the one crawler/engine ingestion contract",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "event_id", "source_key", "source_record_id", "record_type", "release_id",
+    "retrieved_at", "content_hash", "connector_version", "parser_version", "payload"
+  ],
+  "properties": {
+    "event_id": {"type": "string", "format": "uuid"},
+    "source_key": {"type": "string"},
+    "source_record_id": {"type": "string"},
+    "record_type": {"type": "string"},
+    "crawl_run_id": {"type": ["string", "null"], "format": "uuid"},
+    "release_id": {"type": "string"},
+    "retrieved_at": {"type": "string", "format": "date-time"},
+    "published_at": {"type": ["string", "null"]},
+    "source_url": {"type": ["string", "null"]},
+    "content_type": {"type": ["string", "null"]},
+    "content_hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "connector_version": {"type": "string", "minLength": 1},
+    "parser_version": {"type": "string", "minLength": 1},
+    "payload": {"type": "object"}
+  }
+}

@@ -1,123 +1,18 @@
-version: gh-parliament-fields-v1
+version: gh-parliament-fields-v3
+# v3 adds the fields the individual MP profile page publishes (member_profile/member_committee/
+# member_portrait record kinds), enriching the roster this crawler already captured
+# (occupancy). Roster-only fields are scoped with `record_kinds: [occupancy]` so their
+# required/coverage checks are measured only against roster records, not the mixed snapshot as
+# a whole -- see field_inventory.py's FieldRule.record_kinds. Religion, Email, and Telephone are
+# published on the same profile page but are never captured at all (data minimization; see
+# profile_crawler.py's module docstring), so they have no entry here.
 fields:
-  $.subject_key:
+  $.member_id:
     expected_type: string
     cardinality: {min: 1, max: 1}
     required: true
     disposition: retained
-    reason: Publisher-native subject linkage is retained for evidence and cross-assertion identity.
-    coverage: {min: 1.0, max: 1.0}
-    safety_critical: true
-  $.assertion_kind:
-    expected_type: string
-    cardinality: {min: 1, max: 1}
-    required: true
-    known_values: [occupancy]
-    disposition: retained
-    reason: Distinguishes assertion types for future extension; only occupancy is modelled today.
-    coverage: {min: 1.0, max: 1.0}
-  $.source_document_id:
-    expected_type: string
-    cardinality: {min: 1, max: 1}
-    required: true
-    disposition: retained
-    reason: >-
-      Citation is retained for evidence -- an assertion we cannot evidence
-      is a defamation claim we cannot defend (system documentation section
-      4.7).
-    coverage: {min: 1.0, max: 1.0}
-    safety_critical: true
-  $.source_url_or_receipt:
-    expected_type: string
-    cardinality: {min: 1, max: 1}
-    required: true
-    disposition: retained
-    reason: Citation is retained for evidence.
-    coverage: {min: 1.0, max: 1.0}
-    safety_critical: true
-  $.retrieval_timestamp:
-    expected_type: string
-    cardinality: {min: 1, max: 1}
-    required: true
-    disposition: retained
-    reason: When the cited source document was retrieved, retained for evidence.
-    coverage: {min: 1.0, max: 1.0}
-  $.locator:
-    expected_type: string
-    cardinality: {min: 1, max: 1}
-    required: true
-    disposition: retained
-    reason: Page/section/row locator within the cited source document, retained for evidence.
-    coverage: {min: 1.0, max: 1.0}
-  $.supporting_passage_or_region:
-    expected_type: string
-    cardinality: {min: 1, max: 1}
-    required: true
-    disposition: retained
-    reason: The specific passage or region evidencing the claim, retained for evidence.
-    coverage: {min: 1.0, max: 1.0}
-  $.asserted_by:
-    expected_type: string
-    cardinality: {min: 1, max: 1}
-    required: true
-    disposition: retained
-    reason: Dual-review provenance; who transcribed the assertion.
-    coverage: {min: 1.0, max: 1.0}
-    safety_critical: true
-  $.reviewed_by:
-    expected_type: string
-    cardinality: {min: 1, max: 1}
-    required: true
-    disposition: retained
-    reason: >-
-      Dual-review provenance; who independently reviewed the assertion.
-      The parser already refuses to publish an entry where this equals
-      asserted_by, but the value is retained here too so it is visible in
-      the evidence pack, not just enforced silently in code.
-    coverage: {min: 1.0, max: 1.0}
-    safety_critical: true
-  $.valid_from:
-    expected_type: string
-    cardinality: {min: 1, max: 1}
-    required: true
-    disposition: mapped
-    mapping_destination: occupancy.startDate
-    coverage: {min: 1.0, max: 1.0}
-  $.valid_to:
-    expected_type: string
-    cardinality: {min: 1, max: 1}
-    required: true
-    disposition: mapped
-    mapping_destination: occupancy.endDate
-    coverage: {min: 1.0, max: 1.0}
-  $.precision:
-    expected_type: string
-    cardinality: {min: 1, max: 1}
-    required: true
-    known_values: [exact, month, year, unknown]
-    disposition: retained
-    reason: Date-precision qualifier; an imprecise date must never be stored as exact.
-    coverage: {min: 1.0, max: 1.0}
-    safety_critical: true
-  $.role_classification:
-    expected_type: string
-    cardinality: {min: 1, max: 1}
-    required: true
-    known_values: [pep, rca]
-    disposition: retained
-    reason: >-
-      PEP status must never be rendered in the same visual treatment as a
-      sanctions designation, and relatives/close associates use role.rca,
-      never role.pep -- this field is what that downstream distinction
-      depends on.
-    coverage: {min: 1.0, max: 1.0}
-    safety_critical: true
-  $.person_native_key:
-    expected_type: string
-    cardinality: {min: 1, max: 1}
-    required: true
-    disposition: retained
-    reason: Deterministic identity key for the Person entity; never derived from name similarity.
+    reason: Official Parliament profile identifier used for deterministic source identity across every record kind this source emits.
     coverage: {min: 1.0, max: 1.0}
     safety_critical: true
   $.published_name:
@@ -128,17 +23,214 @@ fields:
     mapping_destination: person.name
     coverage: {min: 1.0, max: 1.0}
     safety_critical: true
-  $.position_native_key:
+    record_kinds: [occupancy]
+  $.constituency:
     expected_type: string
     cardinality: {min: 1, max: 1}
     required: true
     disposition: retained
-    reason: Deterministic identity key for the Position entity.
+    reason: Constituency printed on the official member card.
     coverage: {min: 1.0, max: 1.0}
-  $.published_position:
+    record_kinds: [occupancy]
+  $.party:
     expected_type: string
     cardinality: {min: 1, max: 1}
     required: true
-    disposition: mapped
-    mapping_destination: position.name
+    disposition: retained
+    reason: Political party printed on the official member card; not interpreted as risk.
     coverage: {min: 1.0, max: 1.0}
+    record_kinds: [occupancy]
+  $.profile_url:
+    expected_type: string
+    cardinality: {min: 1, max: 1}
+    required: true
+    disposition: retained
+    reason: Official profile locator for record-level provenance.
+    coverage: {min: 1.0, max: 1.0}
+    safety_critical: true
+    record_kinds: [occupancy]
+  $.roster_kind:
+    expected_type: string
+    cardinality: {min: 1, max: 1}
+    required: true
+    known_values: [current_members]
+    disposition: retained
+    reason: Publisher page context; the engine uses it only with complete-snapshot evidence.
+    coverage: {min: 1.0, max: 1.0}
+    safety_critical: true
+    record_kinds: [occupancy]
+  $.parliament_term:
+    expected_type: string
+    cardinality: {min: 1, max: 1}
+    required: true
+    known_values: ['9']
+    disposition: retained
+    reason: Official roster term context used in deterministic occupancy identity.
+    coverage: {min: 1.0, max: 1.0}
+    record_kinds: [occupancy]
+
+  # -- member_profile: individual MP profile page (biography facts) --
+  $.full_name:
+    expected_type: string
+    cardinality: {min: 0, max: 1}
+    required: false
+    disposition: retained
+    reason: Fuller official name (with honorific) than the roster card publishes; not every profile page reliably renders it.
+    coverage: {min: 0.0, max: 1.0}
+    record_kinds: [member_profile]
+  $.hometown:
+    expected_type: string
+    cardinality: {min: 0, max: 1}
+    required: false
+    disposition: retained
+    reason: Publisher's own approximation of place of birth/origin; not every member's page publishes it.
+    coverage: {min: 0.0, max: 1.0}
+    record_kinds: [member_profile]
+  $.date_of_birth:
+    expected_type: string
+    cardinality: {min: 0, max: 1}
+    required: false
+    disposition: retained
+    reason: Publisher's own free-text date of birth; the engine parses/normalizes it, this crawler keeps it verbatim.
+    coverage: {min: 0.0, max: 1.0}
+    record_kinds: [member_profile]
+  $.prior_parliaments[]:
+    expected_type: string
+    cardinality: {min: 0, max: 10}
+    required: false
+    disposition: retained
+    reason: Publisher-listed prior Parliament memberships; empty for a first-term member.
+    coverage: {min: 0.0, max: 1.0}
+    record_kinds: [member_profile]
+  $.education[]:
+    expected_type: object
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: >-
+      Bare-array marker _flatten() emits when a member's education table is empty (confirmed
+      against the real live source: not every member's profile publishes one); the leaf paths
+      below cover the non-empty case.
+    coverage: {min: 0.0, max: 1.0}
+    record_kinds: [member_profile]
+  $.education[].institution:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Publisher-listed education institution; not every member's page publishes this table.
+    coverage: {min: 0.0, max: 1.0}
+    record_kinds: [member_profile]
+  $.education[].qualification:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Publisher-listed qualification alongside the institution.
+    coverage: {min: 0.0, max: 1.0}
+    record_kinds: [member_profile]
+  $.education[].completed:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Publisher-listed completion date for the qualification; free-text, not every row has one.
+    coverage: {min: 0.0, max: 1.0}
+    record_kinds: [member_profile]
+  $.employment_history[]:
+    expected_type: object
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: >-
+      Bare-array marker _flatten() emits when a member's employment table is empty (confirmed
+      against the real live source); the leaf paths below cover the non-empty case.
+    coverage: {min: 0.0, max: 1.0}
+    record_kinds: [member_profile]
+  $.employment_history[].institution:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Publisher-listed prior employer.
+    coverage: {min: 0.0, max: 1.0}
+    record_kinds: [member_profile]
+  $.employment_history[].role:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Publisher-listed prior role/title at the employer.
+    coverage: {min: 0.0, max: 1.0}
+    record_kinds: [member_profile]
+
+  # -- member_committee: one record per committee membership the profile page lists --
+  $.committee_name:
+    expected_type: string
+    cardinality: {min: 1, max: 1}
+    required: true
+    disposition: retained
+    reason: Official committee name; each membership is its own record.
+    coverage: {min: 1.0, max: 1.0}
+    record_kinds: [member_committee]
+  $.committee_role:
+    expected_type: string
+    cardinality: {min: 1, max: 1}
+    required: true
+    disposition: retained
+    reason: Publisher-stated role within the committee (e.g. Member, Chairperson).
+    coverage: {min: 1.0, max: 1.0}
+    record_kinds: [member_committee]
+
+  # -- member_portrait: one record per successfully validated official portrait download --
+  $.image_sha256:
+    expected_type: string
+    cardinality: {min: 1, max: 1}
+    required: true
+    disposition: retained
+    reason: Content hash of the downloaded portrait bytes; ties this record to the release's media blob.
+    coverage: {min: 1.0, max: 1.0}
+    safety_critical: true
+    record_kinds: [member_portrait]
+  $.image_storage_key:
+    expected_type: string
+    cardinality: {min: 1, max: 1}
+    required: true
+    disposition: retained
+    reason: Content-addressed storage key for the portrait blob within this release.
+    coverage: {min: 1.0, max: 1.0}
+    safety_critical: true
+    record_kinds: [member_portrait]
+  $.byte_size:
+    expected_type: integer
+    cardinality: {min: 1, max: 1}
+    required: true
+    disposition: retained
+    reason: Downloaded portrait byte size, already bounded by portrait.py's size validation.
+    coverage: {min: 1.0, max: 1.0}
+    record_kinds: [member_portrait]
+  $.mime_type:
+    expected_type: string
+    cardinality: {min: 1, max: 1}
+    required: true
+    known_values: [image/jpeg, image/png, image/webp]
+    disposition: retained
+    reason: Sniffed image type, never trusted from the HTTP header alone; see portrait.py.
+    coverage: {min: 1.0, max: 1.0}
+    record_kinds: [member_portrait]
+  $.width:
+    expected_type: integer
+    cardinality: {min: 0, max: 1}
+    required: false
+    disposition: retained
+    reason: Decoded pixel width where the dimension parser could determine it.
+    coverage: {min: 0.0, max: 1.0}
+    record_kinds: [member_portrait]
+  $.height:
+    expected_type: integer
+    cardinality: {min: 0, max: 1}
+    required: false
+    disposition: retained
+    reason: Decoded pixel height where the dimension parser could determine it.
+    coverage: {min: 0.0, max: 1.0}
+    record_kinds: [member_portrait]

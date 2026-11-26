@@ -1,0 +1,18 @@
+SELECT ?person ?name ?description (GROUP_CONCAT(DISTINCT ?alias; separator="|") AS ?aliases) (SAMPLE(?birth) AS ?birthDate) (SAMPLE(?birthPrecision) AS ?birthDatePrecision) (SAMPLE(?death) AS ?deathDate) (SAMPLE(?genderLabel) AS ?gender) (GROUP_CONCAT(DISTINCT ?citizenshipLabel; separator="|") AS ?citizenship) (SAMPLE(?image) AS ?imageFile) WHERE {
+  {
+    SELECT DISTINCT ?person WHERE {
+      { ?person wdt:P31 wd:Q5; wdt:P39 ?position. { ?position wdt:P17 wd:Q117 } UNION { ?position wdt:P1001 wd:Q117 } }
+      UNION { ?person wdt:P31 wd:Q5; wdt:P27 wd:Q117; wdt:P39 ?anyPosition }
+      UNION { ?org wdt:P17 wd:Q117; wdt:P169|wdt:P488|wdt:P3320|wdt:P1037 ?person. ?person wdt:P31 wd:Q5 }
+    }
+  }
+  ?person rdfs:label ?name FILTER(LANG(?name) = "en")
+  OPTIONAL { ?person schema:description ?description FILTER(LANG(?description) = "en") }
+  OPTIONAL { ?person skos:altLabel ?alias FILTER(LANG(?alias) = "en") }
+  OPTIONAL { ?person p:P569/psv:P569 ?bv. ?bv wikibase:timeValue ?birth; wikibase:timePrecision ?birthPrecision }
+  OPTIONAL { ?person wdt:P570 ?death }
+  OPTIONAL { ?person wdt:P21 ?g. ?g rdfs:label ?genderLabel FILTER(LANG(?genderLabel) = "en") }
+  OPTIONAL { ?person wdt:P27 ?c. ?c rdfs:label ?citizenshipLabel FILTER(LANG(?citizenshipLabel) = "en") }
+  OPTIONAL { ?person wdt:P18 ?image }
+}
+GROUP BY ?person ?name ?description

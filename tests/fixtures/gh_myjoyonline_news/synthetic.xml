@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"
+	xmlns:content="http://purl.org/rss/1.0/modules/content/"
+	xmlns:dc="http://purl.org/dc/elements/1.1/"
+	xmlns:media="http://search.yahoo.com/mrss/">
+<channel>
+	<title>Synthetic Wire</title>
+	<link>https://example-synthetic-wire.test</link>
+	<description>Fixture-only synthetic feed -- not a real publisher.</description>
+	<language>en-US</language>
+	<item>
+		<title>Synthetic Testville court dismisses fixture appeal</title>
+		<link>https://example-synthetic-wire.test/synthetic-testville-court-dismisses-fixture-appeal/?utm_source=newsletter&amp;utm_medium=email</link>
+		<dc:creator><![CDATA[Synthetic Reporter]]></dc:creator>
+		<pubDate>Tue, 01 Sep 2026 11:57:21 +0000</pubDate>
+		<category><![CDATA[Synthetic National]]></category>
+		<category><![CDATA[Synthetic Fixture Case]]></category>
+		<guid isPermaLink="false">https://example-synthetic-wire.test/?p=1</guid>
+		<description><![CDATA[A synthetic fixture court dismissed a synthetic fixture appeal.]]></description>
+		<content:encoded><![CDATA[
+<p>A synthetic fixture court has dismissed an appeal in the ongoing Synthetic Fixture Case.</p>
+
+
+
+<p>The panel, made up entirely of fictional Justice Synthetic A, Justice Synthetic B and Justice Synthetic C, held that no exceptional grounds existed.</p>
+
+
+
+<script>console.log("this must never appear in article_text");</script>
+
+
+
+<p>Fixture Person One and Fixture Person Two remain on trial in the synthetic proceedings.</p>
+]]></content:encoded>
+		<media:content url="https://example-synthetic-wire.test/wp-content/uploads/synthetic-image.png" type="image/png" medium="image" />
+	</item>
+	<item>
+		<title>Synthetic ministry announces fixture policy</title>
+		<link>https://example-synthetic-wire.test/synthetic-ministry-announces-fixture-policy/</link>
+		<dc:creator><![CDATA[Second Synthetic Reporter]]></dc:creator>
+		<pubDate>Mon, 31 Aug 2026 09:00:00 +0000</pubDate>
+		<category><![CDATA[Synthetic Policy]]></category>
+		<guid isPermaLink="false">https://example-synthetic-wire.test/?p=2</guid>
+		<description><![CDATA[A synthetic ministry announced a synthetic fixture policy.]]></description>
+		<content:encoded><![CDATA[<p>A synthetic ministry today announced a new synthetic fixture policy affecting fictional districts.</p><p>No real person, office, or institution is described by this fixture.</p>]]></content:encoded>
+	</item>
+	<item>
+		<title>Synthetic item with no publication date</title>
+		<link>https://example-synthetic-wire.test/synthetic-item-with-no-publication-date/</link>
+		<dc:creator><![CDATA[Third Synthetic Reporter]]></dc:creator>
+		<category><![CDATA[Synthetic Miscellaneous]]></category>
+		<guid isPermaLink="false">https://example-synthetic-wire.test/?p=3</guid>
+		<description><![CDATA[This item is deliberately missing pubDate to exercise skip-on-malformed-item behavior.]]></description>
+		<content:encoded><![CDATA[<p>This fixture item deliberately has no pubDate and must be skipped, not quarantine the whole feed.</p>]]></content:encoded>
+	</item>
+</channel>
+</rss>

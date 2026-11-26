@@ -1,0 +1,106 @@
+version: gh-myjoyonline-fields-v1
+# Every path here is exactly what the RSS feed itself asserts, transcribed faithfully -- no
+# field is padded with a null the source doesn't provide. Two fields the task's general
+# NewsArticle contract sketch names are deliberately absent from this v1 native payload, not
+# silently omitted: `modified_at` (this RSS feed never publishes a last-modified time per
+# item -- only the channel-level Last-Modified/ETag HTTP headers, which the run engine already
+# uses for whole-feed change detection) and `section` (WordPress's <category> elements mix
+# genuine section taxonomy with free-form tags with no reliable way to tell which is which from
+# the feed alone -- see docs/media-source-myjoyonline.md's "Known limitations"; everything
+# lands in `tags[]` instead of guessing). `content_hash` is likewise not a native field: every
+# dataset in this repository already gets a deterministic per-record content hash for free
+# (`SourceRecord.content_sha256`, surfaced as `RawRecord.content_hash`) computed over the whole
+# native payload -- adding a second, redundant hash inside the payload itself would invite the
+# two to drift.
+fields:
+  $.canonical_url:
+    expected_type: string
+    cardinality: {min: 1, max: 1}
+    required: true
+    disposition: retained
+    reason: >-
+      The article's identity key for this connector (publisher_native_key) and the basis for
+      cross-run duplicate/change detection -- see docs/media-source-myjoyonline.md's "Canonical
+      URL" section for the exact normalization applied.
+    coverage: {min: 1.0, max: 1.0}
+    safety_critical: true
+  $.discovered_url:
+    expected_type: string
+    cardinality: {min: 1, max: 1}
+    required: true
+    disposition: retained
+    reason: The <link> exactly as the feed published it, before canonicalization, retained for provenance.
+    coverage: {min: 1.0, max: 1.0}
+  $.source_native_id:
+    expected_type: string
+    cardinality: {min: 1, max: 1}
+    required: true
+    disposition: retained
+    reason: The feed's own <guid> value (a stable WordPress post-ID reference), retained for provenance.
+    coverage: {min: 1.0, max: 1.0}
+  $.headline:
+    expected_type: string
+    cardinality: {min: 1, max: 1}
+    required: true
+    disposition: retained
+    reason: Publisher-stated article title, verbatim.
+    coverage: {min: 1.0, max: 1.0}
+  $.authors[]:
+    expected_type: string
+    cardinality: {min: 0, max: 5}
+    required: false
+    disposition: retained
+    reason: >-
+      dc:creator byline(s). Observed as always exactly one value per item this session; kept as
+      a list rather than a single string because a byline is not guaranteed to stay
+      single-author, without inventing any multi-author splitting logic this feed's actual
+      markup has never shown a need for.
+    coverage: {min: 0.0, max: 1.0}
+  $.published_at:
+    expected_type: string
+    cardinality: {min: 1, max: 1}
+    required: true
+    disposition: retained
+    reason: pubDate, parsed from RFC 2822 to ISO 8601 UTC; never invented when the feed omits it.
+    coverage: {min: 1.0, max: 1.0}
+  $.tags[]:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Every <category> value the item carries, verbatim, with no attempt to separate "section" from "tag" (see version-header note above).
+    coverage: {min: 0.0, max: 1.0}
+  $.article_text:
+    expected_type: string
+    cardinality: {min: 1, max: 1}
+    required: true
+    disposition: retained
+    reason: >-
+      content:encoded with HTML markup stripped to plain paragraph-joined text (script/style
+      content discarded, entities decoded) -- acquisition-level normalization only, never
+      summarized or rewritten. See docs/media-source-myjoyonline.md's "Content normalization".
+    coverage: {min: 1.0, max: 1.0}
+  $.language:
+    expected_type: string
+    cardinality: {min: 1, max: 1}
+    required: true
+    disposition: retained
+    reason: The RSS channel's own <language> declaration, applied to every item in that channel fetch.
+    coverage: {min: 1.0, max: 1.0}
+  $.lead_image_url:
+    expected_type: string
+    cardinality: {min: 0, max: 1}
+    required: false
+    disposition: retained
+    reason: >-
+      First media:content url the item carries. Metadata only, by deliberate v1 scope decision
+      (this milestone stops at the crawler's RawRecord contract; see B13/B19 in this session's
+      task and docs/media-source-myjoyonline.md) -- no image bytes are downloaded.
+    coverage: {min: 0.0, max: 1.0}
+  $.image_urls[]:
+    expected_type: string
+    cardinality: {min: 0, max: 10}
+    required: false
+    disposition: retained
+    reason: Every media:content url the item carries (usually one), metadata only, same scope decision as lead_image_url.
+    coverage: {min: 0.0, max: 1.0}

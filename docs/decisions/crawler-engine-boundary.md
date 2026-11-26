@@ -43,12 +43,44 @@ provenance, indexing, Yente, screening.
 
 ## Amendment (2026-10-11): the research egress
 
-Owner decision. Live web access for an investigation is approved, and it belongs on this side
+Withdrawn 2026-11-06 (see below). Owner decision. Live web access for an investigation is approved, and it belongs on this side
 of the boundary: `screening_crawler.research` ([docs/research-egress.md](../research-egress.md))
 is the only place such search and fetches happen. It is acquisition only. It holds no database
 or search-index credentials, classifies nothing and resolves no identity; it returns bounded
 plain text with provenance to the engine, which owns interpretation. It does not produce
 `RawRecord`s or releases, and it is optional and off by default.
+
+## Amendment (2026-10-30): the OpenSanctions relay
+
+Withdrawn: the engine calls OpenSanctions directly since 2026-11-02, and the egress was removed
+2026-11-06. Owner decision. The engine's optional OpenSanctions screening channel reaches OpenSanctions'
+hosted API through the research egress (`research/opensanctions.py`,
+[docs/research-egress.md](../research-egress.md), "OpenSanctions relay"), so the engine still
+never reaches the internet. The relay is transport only: it forwards a closed, engine-built
+request to one fixed host with the key it holds, and returns the answer unread. It does not
+score, filter, rank, classify or resolve anything, and keeps nothing; deciding what an answer
+means stays in the engine. This is the one sense in which the crawler side "calls Yente" (the
+hosted API is Yente): as a relay, never as a screening of its own.
+
+## Amendment (2026-11-06): research egress removed
+
+Owner decision. The engine's investigation feature was removed, and with it its only consumer,
+`screening_crawler.research`. The crawler again does one thing: collect registered sources into
+releases. The two amendments above are kept as history.
+
+## Amendment (2026-11-10): the research egress comes back
+
+Owner decision, recorded in the engine repository
+(`docs/decisions/media-entities-deep-search-reverse-image.md`). Deep search and web
+reverse-image search are in scope again for a signed-in user's screening, and the 2026-10-11
+amendment applies again: all live search, page fetches and image lookups happen on this side,
+in `screening_crawler.research`, and the engine fetches nothing itself. The design is
+[../research-egress.md](../research-egress.md), restored with this decision. The code is not
+yet restored; it is in Git history from before 2026-11-06. The OpenSanctions relay
+(2026-10-30) is not restored.
+
+Unchanged: the crawler does not interpret. Deciding that an article's subject becomes an
+Adverse Media entity is the engine's job; the crawler only collects the articles.
 
 ## Consequences
 

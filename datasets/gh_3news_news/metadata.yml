@@ -1,0 +1,110 @@
+key: gh_3news_news
+name: 3News -- news RSS feed
+publisher: 3News (Media General Ghana Limited)
+jurisdiction: gh
+category: news
+authority_tier: RELIABLE_MEDIA
+official: false
+legal_basis: informational
+distribution_restriction: public
+redistribution_basis: >-
+  3News's own public website (https://3news.com/). robots.txt (checked live 2026-09-02): the
+  `User-agent: *` group is `Allow: /` with only /api/, /admin/, /_next/, /callback, /sign-in and
+  /my-account disallowed -- the RSS feed (/feed.xml), the dated-slug article pages and the
+  sitemap index are all allowed. This connector's User-Agent ("screening-crawler/<version>") is
+  not any of the specifically disallowed crawlers (ClaudeBot, anthropic-ai, Claude-Web, GPTBot,
+  ChatGPT-User, CCBot, Bytespider, Diffbot, Amazonbot, Applebot-Extended, Google-Extended,
+  meta-externalagent, CloudflareBrowserRenderingCrawler) and is not spoofed. robots.txt also
+  carries a Cloudflare-managed `Content-Signal: search=yes,ai-train=no,use=reference` (an
+  Article 4 EU DSM Directive text-and-data-mining reservation). The screening engine's use is
+  consistent with it: content is indexed for retrieval (search=yes) and stored as reference
+  evidence surfaced as headline + link + short summary against a canonical entity
+  (use=reference), and NO model is trained or fine-tuned on it (ai-train=no; Phase 6 media
+  classification has no approved model runtime and runs a deterministic path). A future
+  model-runtime phase that trains on, or fully reproduces, 3News content would breach this
+  signal and must re-audit before proceeding. RELIABLE_MEDIA per docs/source-registry.md's
+  trust model, not AUTHORITATIVE. See docs/media-source-3news.md and
+  docs/media-crawler-source-audit.md.
+dataset_scope: >-
+  The article links in 3News's RSS feed (https://3news.com/feed.xml) -- roughly 50 recently
+  published items at fetch time, across the news, business, sports, football, showbiz and world
+  sections -- of which this connector fetches the newest 25 article pages per run for full body
+  text. This is NOT a complete historical archive of 3News's corpus: older items roll off the
+  feed as new ones are published, and an article's absence from a later fetch must never be
+  read as the publisher deleting or retracting it (see docs/media-source-3news.md's "What this
+  source is not"). Two-phase acquisition (feed this run -> article bodies next run), the same
+  one-connector pattern gh_gna_news / gh_graphic_news use.
+connector_type: rss
+schedule: every_2_hours
+priority: 150
+enabled: true
+change_detection: content_hash
+# A multi-artifact crawl (feed + up to 25 article pages) is never an unambiguous whole-source
+# 304, so this connector uses per-record content-hash diffing (the shared release-to-release
+# diff keyed on (record_kind, canonical_url)). After Gate 8C.1 a byte-stable rerun of a
+# content_hash source correctly terminates as UNCHANGED with no new Release.
+freshness_slo_hours: 12
+# A rolling feed window turns over substantially between polls -- normal publication volume,
+# not an anomaly -- so this source uses the same deliberately high anomaly threshold the other
+# rolling-window media sources use. Documented, not copied silently.
+anomaly_threshold: 0.9
+# 25 article-page fetches per run after the feed: a conservative politeness delay upper bound
+# per request, the same mechanism gh_gna_news / gh_parliament use.
+request_pacing_seconds: 0.5
+parser_version: gh-3news-news-rss-rsc-v1
+base_url: https://3news.com/feed.xml
+expected_content_type: application/rss+xml
+
+# Collector settings (docs/decisions/collectors-from-configuration.md), replacing crawler.py,
+# whose runs all failed while one article named in an old release returned 404: an item that
+# has gone is now skipped and noted, never fatal, and the feed and its new articles are fetched
+# in one run. Same record kinds and field names, so the engine needs no change.
+acquire:
+  collector: page_index
+  replaces_crawler_py: true
+  index_format: rss
+  # /<section>/<slug>; account, index, tag and info routes are not articles.
+  item_url_pattern: '^https://3news\.com/(?!(?:api|admin|_next|callback|sign-in|my-account|author|tag|tags|category|section|video|videos|live|search|newsletter|about|contact|privacy|terms)(?:/|$))[^/?#]+/[^?#]+$'
+  url_rules: {keep_query: false, trailing_slash: strip, host_aliases: {www.3news.com: 3news.com}}
+  max_new_items_per_run: 25
+extract:
+  format: html
+  item_kind: NewsArticle
+  ref_kind: NewsArticleRef
+  ref_fields: {url: canonical_url, title: headline, rank: discovery_rank, published: published_at,
+               categories: tags, image: lead_image_url}
+  key_field: canonical_url
+  valid_from_field: published_at
+  required: [canonical_url, headline, published_at, article_text]
+  empty_message: gh_3news_news produced no article links from a fetched feed
+  fields:
+    canonical_url:
+      - {css: "link[rel=canonical]", attr: href, as: url, pattern: '^(https://(?:www\.)?3news\.com/[^?#]+)$'}
+      - {request: url, as: url}
+    discovered_url: {request: url}
+    source_native_id: {field: canonical_url}
+    headline: [{index: title}, {jsonld: headline}]
+    published_at:
+      - {css: "meta[property='article:published_time']", attr: content, as: utc_datetime}
+      - {jsonld: datePublished, as: utc_datetime}
+      - {index: published}
+    modified_at:
+      - {css: "meta[property='article:modified_time']", attr: content, as: utc_datetime}
+      - {jsonld: dateModified, as: utc_datetime}
+    # 3News is a Next.js site: the body is streamed in the page's RSC data, not its HTML.
+    article_text: {rsc: html, as: paragraphs, min_length: 120}
+    language: {value: en}
+    # A feed byline is "email (Name)"; house bylines are not people.
+    authors:
+      - {index: author, many: true, pattern: '\(([^)]+)\)\s*$|^([^@()]+)$',
+         reject: [3news, 3news editorial team, 3news.com, editorial team, publishing desk,
+                  publishing, web team, 3news web team]}
+      - {jsonld: author.name, many: true,
+         reject: [3news, 3news editorial team, 3news.com, editorial team, publishing desk,
+                  publishing, web team, 3news web team]}
+    tags: {index: categories, many: true}
+    lead_image_url:
+      - {index: image, as: url}
+      - {css: "meta[property='og:image']", attr: content, as: url}
+      - {jsonld: image.url, as: url}
+    image_urls: {field: lead_image_url, many: true}

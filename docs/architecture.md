@@ -2,150 +2,192 @@
 
 ## Responsibility boundary
 
-The crawler terminates at a validated immutable release bundle. `screening-engine` verifies and imports that bundle, owns reference-registry PostgreSQL, builds Elasticsearch indexes, runs yente, and stores tenant screening activity. There is no database client dependency or registry connection configuration in this repository.
+This repository answers exactly one question: **what did a source publish, and when.** It
+terminates at a validated, immutable release bundle of `RawRecord`s
+([docs/raw-record-contract.md](raw-record-contract.md)). `screening-engine` is the only consumer:
+it ingests the bundle over its ingestion API, does entity resolution, classifies PEP status,
+interprets sanctions designations, builds the Knowledge Layer, indexes Elasticsearch, and runs
+Yente. There is no database client dependency, no FollowTheMoney/entity-projection code, and no
+registry-connection configuration in this repository. The full rationale is
+[docs/decisions/crawler-engine-boundary.md](decisions/crawler-engine-boundary.md).
 
 ## Data and release flow
 
 1. A deployment-supplied transport returns a response envelope and exact body bytes.
-2. `Acquirer` calculates SHA-256, writes the body to content-addressed storage, and records transport, version, time, and distribution metadata.
+2. `Acquirer` calculates SHA-256, writes the body to content-addressed storage, and records
+   transport, version, time, and distribution metadata.
 3. `SnapshotAssembler` binds one or more artifacts and requires explicit completeness evidence.
-4. A versioned parser reads retained artifacts and emits source-native Layer 1 envelopes. It never claims reserialized XML is byte-identical.
-5. Field accounting compares every observed leaf path, type, enumeration, cardinality, and coverage with `fields.yml`. Safety findings quarantine.
-6. An optional deterministic interpreter emits source-scoped Layer 1.5 objects with Layer 1 referents.
-7. A pure projector emits deterministic FollowTheMoney entities and property-level statements. Values are labelled `published`, `normalized`, `derived`, or `inferred`.
-8. The release builder stages all files, writes checksums, validates the bundle, and atomically promotes one immutable directory.
+4. A versioned parser (`Connector.parser`) reads retained artifacts and emits source-native
+   `SourceRecord`s. It never claims reserialized XML is byte-identical to the original.
+5. Field accounting compares every observed leaf path, type, enumeration, cardinality, and
+   coverage against `fields.yml`. Safety findings quarantine (see
+   [docs/field-inventory.md](field-inventory.md)).
+6. Each `SourceRecord` is wrapped into a `RawRecord` — publisher-native `payload`, unchanged, plus
+   acquisition/release provenance. No mapping, no projection, no entity schema.
+7. `record_diff.diff_raw_records` compares the new `RawRecord`s against the previous release's,
+   keyed by `(record_type, source_record_id) -> content_hash`, and
+   `evaluate_statistical_gate` quarantines a catastrophic shrink instead of publishing it.
+8. The release builder stages all files, writes checksums, validates the bundle, and atomically
+   promotes one immutable directory.
 
 ## Architecture decisions
 
 ### Layer 0 remains authoritative
 
-Publishers issue bytes, not parsed dictionaries. The raw body is retained without newline normalization, decompression replacement, XML reserialization, or character conversion. Parsed representations can be regenerated when parser knowledge improves.
+Publishers issue bytes, not parsed dictionaries. The raw body is retained without newline
+normalization, decompression replacement, XML reserialization, or character conversion. Parsed
+representations can be regenerated when parser knowledge improves.
 
 ### Content-addressed storage is abstract
 
-Core code depends on `BlobStore`. `LocalBlobStore` supplies one safe first deployment and `MemoryBlobStore` supplies tests. A private object-store backend can implement the same verified put/get/exists contract without changing acquisition, parsing, or releases.
+Core code depends on `BlobStore`. `LocalBlobStore` supplies one safe first deployment and
+`MemoryBlobStore` supplies tests. A private object-store backend can implement the same verified
+put/get/exists contract without changing acquisition, parsing, or releases.
 
 ### Completeness is evidence, not inference
 
-Parse success and record count do not prove a paginated or multipart source is complete. State transition guards enforce this independently of individual adapters.
+Parse success and record count do not prove a paginated or multipart source is complete. State
+transition guards enforce this independently of individual connectors.
 
 ### Publisher keys define source identity
 
-Source record and entity IDs derive from source key, record kind, publisher-native key, and snapshot where appropriate. Random IDs are not used for stable publisher records. Name similarity never deduplicates or merges source data.
+Source record IDs derive from source key, record kind, and publisher-native key — never random
+values, never name similarity. `RawRecord.event_id` (`ids.py::source_record_id`) is deterministic
+from `(source_key, snapshot_id, record_kind, native_key)`, and `snapshot_id` is itself
+content-addressed from the raw fetched bytes (`model.py::Snapshot.assemble`) — so re-fetching
+byte-identical content produces the *same* `event_id` again, while a genuine publisher change
+produces a new one. `source_record_id` (the publisher-native key alone) stays stable across both
+cases — the engine's identity layer, not this repo, is what recognizes "this is the same
+real-world record" once native keys or content genuinely change across releases.
 
-### Layer 1.5 is opt-in
+### The crawler emits facts about publication, never entities
 
-An interpreter must declare a version and written justification. It remains scoped to one source and every object resolves to Layer 1. This preserves meaningful legal structure without creating a cross-source identity registry.
-
-### Projection is pure and lossy by design
-
-Projection accepts stored records and pinned rules. It has no network, clock, database, or environment lookup. Full source semantics remain below it. Generated values cannot masquerade as publisher values because provenance records the native-value hash and derivation metadata.
+Earlier revisions of this repository ran a "Layer 2" pure `Projector` that turned each
+`SourceRecord` into a FollowTheMoney entity with property-level provenance
+(`ProjectionStatement`). That step, and the per-dataset `*ProjectionProfileV1` classes, were
+removed: entity/schema modeling is semantic interpretation, and semantic interpretation belongs to
+`screening-engine`'s Knowledge Layer, not to a repo whose job is "what did the source say." A
+`RawRecord`'s `payload` is the same native dict a `SourceRecord.parsed` always was — nothing was
+lost, the transformation step was simply deleted rather than relocated, because relocating it
+into `screening-engine` means it can finally be shared across every source's normalizer instead of
+being duplicated per connector.
 
 ### Publication is atomic and immutable
 
-The final release path appears only after validation, file and directory fsync, and same-filesystem rename. Existing release IDs are never overwritten. Screening-engine must still verify checksums and schema before import.
+The final release path appears only after validation, file and directory fsync, and
+same-filesystem rename. Existing release IDs are never overwritten. `screening-engine` must still
+verify checksums and schema before import.
 
 ### Restricted data stays restricted
 
-Manual receipts create restricted artifacts. Distribution restrictions propagate to the release manifest. Entitlement and redistribution enforcement belong to the private importer and runtime; public CI prevents generated or restricted data from entering this repository.
+Manual receipts create restricted artifacts. Distribution restrictions propagate to the release
+manifest. Entitlement and redistribution enforcement belong to the private importer and runtime;
+public CI prevents generated or restricted data from entering this repository.
 
 ### Crawler toolkit is bespoke, not `zavod`
 
-The system documentation's technology inventory and repository layout describe the crawler toolkit as `zavod`, adopted as a framework, with source modules written against it. No `zavod` dependency exists in this repository; `pyproject.toml` declares only `jsonschema` and `PyYAML`, and every acquisition, parsing, field-accounting, projection, and release-building primitive is implemented directly in `screening_crawler`.
+No `zavod` dependency exists in this repository; `pyproject.toml` declares only `jsonschema` and
+`PyYAML`, and every acquisition, parsing, field-accounting, and release-building primitive is
+implemented directly in `screening_crawler`. This is a deliberate divergence: the field-disposition
+quarantine gates, the PEP assertion lifecycle, and the atomic immutable release bundle this
+platform requires go beyond what `zavod` provides out of the box, and building them directly
+avoided adapting or forking an external framework to get there.
 
-This is a deliberate divergence, not an oversight. The property-level provenance (`projection_statements`), field-disposition quarantine gates, and atomic immutable release bundle this platform requires go beyond what `zavod` provides out of the box, and building them directly avoided adapting or forking an external framework to get there. The resulting behaviour matches, and in places exceeds, what the documentation promises.
+### PEP-shaped sources get their own connector contract, not `Connector`
 
-The divergence needs one of two resolutions before the documentation is next revised, because a regulator or auditor may be shown the documentation's claim that `zavod` is in use:
+A human-assembled PEP source (see [docs/adding-a-source.md](adding-a-source.md) and the Ghana PEP
+register datasets) is a genuinely different shape from every machine-published source: its
+`payload` needs to carry linked person/position/occupancy fields, and its "artifact" is not
+fetched over HTTP at all. PEP-shaped datasets implement `pep.PepConnector` instead of
+`connectors.Connector`, loaded through `pep.load_pep_connector` instead of
+`connectors.load_connector`, and run through `pipeline.process_pep_snapshot` instead of
+`pipeline.process_snapshot`. Capture, snapshot assembly, field accounting, and release publication
+are exactly the same machinery either way — only the parser differs, because the underlying data
+genuinely does.
 
-1. Update the system documentation to describe the bespoke toolkit actually in use, or
-2. Adopt `zavod` as a dependency and re-platform the existing modules onto it.
+A PEP source's "artifact" is a reviewed intake file (`datasets/<key>/intake/current.yml`)
+maintained through an external dual-review process, captured and built into a release with
+`screening-crawler build-pep-release <key>`. The parser is the enforcement point for the review
+gate — it replays each entry's `DRAFT -> EVIDENCED -> REVIEWED -> PUBLISHED` transition sequence
+(`assertions.PepAssertion`) and only ever emits a record for an entry that reaches `PUBLISHED`
+with a reviewer distinct from the asserter.
 
-(1) is recommended: re-platforming onto `zavod` would mean giving up functionality — quarantine gating, property-level provenance, the PEP assertion lifecycle — that this repository already has and `zavod` does not provide natively. This decision is flagged here for compliance/engineering sign-off rather than made unilaterally.
+### Live crawler run engine
 
-### PEP-shaped sources get their own adapter contract, not `DatasetAdapter`
-
-A human-assembled PEP source (see `docs/source-onboarding.md` and the Ghana PEP register datasets) is a genuinely different shape from every machine-published source: `PepOccupancyProjector` produces three linked entities per record (Person, Position, Occupancy) via `PepProjectionInput`, where the generic `Projector`/`ProjectionProfile` pair produces exactly one entity per record. Forcing a PEP source through `ProjectionProfile.properties_for()` would be a false uniformity, not a simplification.
-
-PEP-shaped datasets therefore implement `pep.PepSourceAdapter` instead of `datasets.DatasetAdapter`, loaded through `pep.load_pep_adapter` instead of `datasets.load_adapter`, and run through `pipeline.process_pep_snapshot` instead of `pipeline.process_snapshot`. Capture, snapshot assembly, field accounting, and release publication are exactly the same machinery either way — `process_snapshot` and every already-shipped machine-published dataset are untouched by this. Only the parser and projection step differ, because the underlying data genuinely does.
-
-A PEP source's "artifact" is not fetched over HTTP: it is a reviewed intake file (`datasets/<key>/intake/current.yml`) maintained through an external dual-review process, captured and built into a release with `screening-crawler build-pep-release <key>`. The parser is the enforcement point for the review gate — it replays each entry's `DRAFT -> EVIDENCED -> REVIEWED -> PUBLISHED` transition sequence (`assertions.PepAssertion`) and only ever emits a record for an entry that reaches `PUBLISHED` with a reviewer distinct from the asserter; anything else is left in the intake file for a future release rather than quarantining the whole crawl, since an unpublished entry isn't a data-quality problem, just not ready yet.
-
-### Live crawler run engine (Live Reference Data Platform v1)
-
-Every machine-published source with a confirmed `source_endpoint` now runs through one common
-engine, `screening_crawler.run.run_source` (invoked via `crawler crawl <key>` / `crawler crawl
---all`), rather than each source reimplementing acquisition, retry, and publication. What it
-adds on top of the already-existing acquisition/pipeline/release primitives (see the module
-docstring in `run.py` for the exact reuse list): an explicit run lifecycle state machine
-(`SCHEDULED -> FETCHING -> FETCHED -> PARSING -> DIFFING -> READY -> PUBLISHED`, with `UNCHANGED`
-and four distinct failure/quarantine terminal states), local JSON run-record persistence
+Every machine-published source with a confirmed `base_url` runs through one common engine,
+`screening_crawler.run.run_source` (invoked via `crawler crawl <key>` / `crawler crawl --all` /
+`crawler crawl-due`), rather than each source reimplementing acquisition, retry, and publication.
+It provides an explicit run lifecycle state machine (`SCHEDULED -> FETCHING -> FETCHED -> PARSING
+-> VALIDATING -> DIFFING -> READY -> PUBLISHED`, with `UNCHANGED` and several distinct
+failure/quarantine terminal states — see `run.py`'s `RunState`), local JSON run-record persistence
 (`CrawlRunStore`, `runs/<source_key>/<run_id>.json`), `fcntl`-based duplicate-run locking
 (`locking.py`), a last-successful-release pointer per source (`output/.pointers/`) used both to
 seed conditional-HTTP headers and to look up the previous release for diffing, and deterministic
 process exit codes so a systemd timer or cron caller can distinguish success, unchanged,
 quarantine, and hard failure without parsing output.
 
-Adding source #10 through this engine is "point a new adapter/`metadata.yml` at `run_source`",
-not a new run loop -- the only source-specific inputs are the `DatasetAdapter` and its
-`source_endpoint`/`anomaly_threshold`.
+Adding source #10 through this engine is "point a new connector/`metadata.yml` at `run_source`",
+not a new run loop — the only source-specific inputs are the `Connector` and its
+`base_url`/`anomaly_threshold`. See [docs/scheduling.md](scheduling.md) for how `crawl-due`
+decides what's due and stages priority.
 
-### Release-to-release diff engine (`diff.py`)
+### Release-to-release diff engine (`record_diff.py`)
 
-`diff_releases()` classifies every entity across two releases as ADDED, MODIFIED (with
-field/property-level before/after), REMOVED, or UNCHANGED, keyed by stable entity ID with
-content-hash comparison (sorted property values, so source reordering is never a modification).
-`evaluate_statistical_gate()` is the doc's own worked example turned into code: a release whose
-entity count collapses far enough (default per-source `anomaly_threshold`, e.g. previous=700,
-new=12) raises `CatastrophicChangeDetected` and the run engine quarantines instead of publishing.
-This is a genuinely different diff from anything `screening-engine` computes at promotion time
-(see below) -- it runs pre-publish, inside this repository, over this repository's own two
-releases.
+`diff_raw_records()` classifies every `RawRecord` across two releases as added, amended, or
+removed, keyed by `(record_type, source_record_id)` with content-hash comparison — it deliberately
+retains only `{key: content_hash}` pairs, never full payloads, so memory scales with the number of
+distinct keys, not total record volume
+(`tests/test_record_diff.py::test_diff_memory_scales_with_unique_key_count_not_payload_size`
+proves this with `tracemalloc` rather than asserting it in prose). `evaluate_statistical_gate()`
+raises `CatastrophicChangeDetected` when a release's record count collapses past a source's
+configured `anomaly_threshold`, and the run engine quarantines instead of publishing. This is a
+different diff from anything `screening-engine` computes at promotion time — it runs pre-publish,
+inside this repository, over this repository's own two releases.
 
 ### The `crawl_run.json` sidecar: how crawl-run provenance crosses the repo boundary
 
-The crawler holds no database credentials, by design (see "Responsibility boundary" above) --
-so crawl-run history (HTTP status, timings, the full state-transition sequence, self-reported
-diff summary) cannot be written to `screening-engine`'s registry directly. Instead, `run_source`
-writes a `crawl_run.json` file into the finished release directory, deliberately **outside**
-`manifest["files"]` and the checksum-verified release contract: the existing, unmodified
-`importer/verifier.py::ReleaseVerifier` never looks at it and cannot be affected by its
-presence or absence. `screening-engine`'s own `reference_ops` package (documented on that side)
-reads this sidecar for an already-imported release and independently recomputes the entity diff
-from the release's own imported data rather than trusting this file's `diff_summary` outright --
-only the operational/lifecycle metadata only the crawler could have observed is taken on trust.
-A run that never produces a release (e.g. `FETCH_FAILED`) has nothing to hand across this
-boundary and stays visible only via this repository's own `list-runs`/`inspect-run` CLI.
-
-This is distinct from, and does not duplicate, `screening-engine`'s promotion-time diff
-(`indexer/service.py::_compute_delisted_entity_ids`, which feeds the existing delisting review
-workflow) -- that one compares the active index against a candidate index at promotion time, an
-entirely different pipeline stage operating on entirely different inputs.
+The crawler holds no database credentials, by design — so crawl-run history (HTTP status,
+timings, the full state-transition sequence, self-reported diff summary) cannot be written to
+`screening-engine`'s database directly. Instead, `run_source` writes a `crawl_run.json` file into
+the finished release directory, deliberately **outside** `manifest["files"]` and the
+checksum-verified release contract: the release verifier never looks at it and cannot be affected
+by its presence or absence. `screening-engine`'s ingestion API records `crawl_run_id`
+(`RawRecord.crawl_run_id`) per record it accepts, so provenance survives the boundary through the
+contract, not by trusting this sidecar file's contents outright.
 
 ## Scaling properties
 
-Parsers receive artifacts independently and can use streaming APIs. Local storage hashes and paths support idempotent retries and byte-level duplicate suppression. Record content hashes support incremental comparisons. Deterministic sorting occurs only at release serialization boundaries, so acquisition and parsing can later run horizontally while output remains stable. ZIP and gzip decoding is bounded. Object storage and worker scheduling are interfaces rather than mandatory distributed infrastructure.
+Parsers receive artifacts independently and can use streaming APIs. Local storage hashes and
+paths support idempotent retries and byte-level duplicate suppression. Record content hashes
+support incremental comparisons — the diff engine's memory footprint scales with the batch of
+records compared, not the whole dataset (see `record_diff.py` above). Deterministic sorting occurs
+only at release serialization boundaries, so acquisition and parsing can later run horizontally
+while output remains stable. ZIP and gzip decoding is bounded. Object storage and worker
+scheduling are interfaces rather than mandatory distributed infrastructure.
 
-Operational metrics should include per-source last successful observation, snapshot state, artifact bytes and hash reuse, fetch/parse duration, record counts and deltas, field findings, quarantine count and age, projection duration, release validation duration, and publication delay. Metrics must use source and snapshot identifiers, never personal names or identifiers.
+Evaluation metrics a scheduler/operator should watch: fetch duration, records produced, bytes
+fetched, unchanged-run rate, parse failures, quarantines per source — see
+[docs/testing-and-evaluation.md](testing-and-evaluation.md). Metrics must use source and snapshot
+identifiers, never personal names or identifiers.
 
 ## System invariants
 
 Enforced by the code listed, checked by `tests/test_architecture_boundary.py` (static,
-AST-based -- parses real imports and `pyproject.toml`, not a raw grep):
+AST-based — parses real imports and `pyproject.toml`, not a raw grep):
 
-- This repo holds no database or search-index credentials, dependency, or import -- it cannot
+- This repo holds no database or search-index credentials, dependency, or import — it cannot
   activate a release, write to Elasticsearch, or control a production alias even by accident.
-- No source file references `screening-current`/`screening-current-entities` by name -- there
+- No source file references `screening-current`/`screening-current-entities` by name — there
   is no legitimate reason for this repo to know them.
-- Releases are immutable once published -- content-addressed release IDs, atomic
+- Releases are immutable once published — content-addressed release IDs, atomic
   same-filesystem rename, existing release IDs never overwritten
   (`test_release_publication_is_immutable`).
 - A published crawl run's `crawl_run.json` sidecar carries `release_manifest_sha256`, computed
-  from the real on-disk manifest.json bytes after publication -- the mechanism
-  screening-engine's `reference_ops` uses to prove ingested provenance actually belongs to the
+  from the real on-disk manifest.json bytes after publication — the mechanism
+  `screening-engine`'s ingestion API uses to prove ingested provenance actually belongs to the
   release it claims to (not just a matching release_id string).
-- `run_id` is a true `uuid4()` (a process event), never content-derived -- unlike every other
+- `run_id` is a true `uuid4()` (a process event), never content-derived — unlike every other
   ID in this system, which is deterministic by design.
 - A run only ever reaches `PUBLISHED` after `READY`, which only follows a passing statistical
-  gate -- `QUARANTINED` and the `*_FAILED` states are all terminal; nothing transitions out of
+  gate — `QUARANTINED` and the `*_FAILED` states are all terminal; nothing transitions out of
   them except a brand new run.
-

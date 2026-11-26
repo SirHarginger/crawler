@@ -1,5 +1,12 @@
 # Research egress
 
+> **Restored 2026-11-10 (owner decision).** This document was removed on 2026-11-06 with the
+> investigation feature and is restored unchanged below as the design of record for bringing
+> deep search and reverse-image search back. The code it describes is **not yet restored**:
+> every "implemented", "PASS" or status statement below describes the system as it stood before
+> 2026-11-06. The current decision, scope and build order are in
+> [media-entities-deep-search-reverse-image.md](../../screening-engine/docs/decisions/media-entities-deep-search-reverse-image.md).
+
 `screening_crawler.research` is the only place live-investigation search and page fetches leave
 the platform. The screening engine never fetches the public internet
 ([decisions/crawler-engine-boundary.md](decisions/crawler-engine-boundary.md)); it calls this

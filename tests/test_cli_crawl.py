@@ -1,9 +1,8 @@
 """End-to-end crawl-dataset run against a loopback server, never a live publisher.
 
-``metadata.yml`` deliberately keeps ``source_endpoint: null`` until a real
-endpoint is confirmed (see docs/source-onboarding.md open questions), so this
-test points a copy of the real adapter at a local test server instead of
-mutating the tracked dataset config.
+``metadata.yml`` deliberately keeps ``base_url: null`` until a real endpoint is confirmed (see
+docs/source-onboarding.md open questions), so this test points a copy of the real connector at
+a local test server instead of mutating the tracked dataset config.
 """
 
 from __future__ import annotations
@@ -19,7 +18,7 @@ from pathlib import Path
 import pytest
 
 import screening_crawler.cli as cli_module
-from datasets.un_sc_consolidated.crawler import adapter as real_un_adapter
+from datasets.un_sc_consolidated.crawler import connector as real_un_connector
 
 
 class _FixtureHandler(BaseHTTPRequestHandler):
@@ -59,12 +58,12 @@ def un_source_server() -> Iterator[str]:
 def test_crawl_dataset_publishes_release_from_live_source(
     tmp_path: Path, un_source_server: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    adapter_with_endpoint = copy.copy(real_un_adapter)
-    adapter_with_endpoint.metadata = dataclasses.replace(
-        real_un_adapter.metadata, source_endpoint=un_source_server
+    connector_with_endpoint = copy.copy(real_un_connector)
+    connector_with_endpoint.metadata = dataclasses.replace(
+        real_un_connector.metadata, base_url=un_source_server
     )
     monkeypatch.setattr(
-        cli_module, "load_adapter", lambda key: adapter_with_endpoint  # noqa: ARG005
+        cli_module, "load_connector", lambda key: connector_with_endpoint  # noqa: ARG005
     )
 
     args = argparse.Namespace(
@@ -87,12 +86,12 @@ def test_crawl_dataset_publishes_release_from_live_source(
 def test_crawl_dataset_not_modified_publishes_nothing(
     tmp_path: Path, un_source_server: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    adapter_with_endpoint = copy.copy(real_un_adapter)
-    adapter_with_endpoint.metadata = dataclasses.replace(
-        real_un_adapter.metadata, source_endpoint=un_source_server
+    connector_with_endpoint = copy.copy(real_un_connector)
+    connector_with_endpoint.metadata = dataclasses.replace(
+        real_un_connector.metadata, base_url=un_source_server
     )
     monkeypatch.setattr(
-        cli_module, "load_adapter", lambda key: adapter_with_endpoint  # noqa: ARG005
+        cli_module, "load_connector", lambda key: connector_with_endpoint  # noqa: ARG005
     )
 
     args = argparse.Namespace(

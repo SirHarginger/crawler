@@ -1,185 +1,358 @@
-"""Intake parser and PEP-shaped adapter for the Parliament of Ghana register.
+"""Official Parliament of Ghana current-members roster connector.
 
-Unlike every other dataset in this repository, there is no publisher bytes
-to parse: the "source" is a reviewed intake file (``intake/current.yml``)
-maintained by an external dual-review process. This parser's job is to
-replay and validate each entry's DRAFT -> EVIDENCED -> REVIEWED -> PUBLISHED
-lifecycle (see ``screening_crawler.assertions``) and reject -- via
-``QuarantineRequired``, the same safety gate every other dataset uses for
-malformed input -- anything that doesn't hold up, including a reviewer who
-is the same person as the asserter. Only entries already marked
-``state: PUBLISHED`` in the intake file are considered at all; everything
-else is left for a future crawl once it clears review.
+The crawler records only what the publisher exposes on the roster cards and, once a roster
+release has been published at least once, on each member's own official profile page. PEP
+classification, position identity and current/former derivation remain engine concerns.
+All seven declared roster pages are acquired before a snapshot can be complete.
+
+Two-phase acquisition, one connector, one `source_key`: the roster stays a pure, static,
+network-free 7-request plan (`acquisition_requests()` with no enrichment targets set is
+byte-for-byte what it always was). `prepare_for_run` -- an optional hook the shared run engine
+(`run.py`) calls before building the acquisition plan -- reads the *previous* published release
+of this same source from local disk (never a live pre-fetch) to learn which members to enrich
+this run. The very first run for a fresh environment therefore captures the roster only; the
+next run captures roster + profile + portrait for every member the previous roster named. This
+keeps `identity_links` resolution on a single `source_key` (see docs/decisions -- a second
+dataset key here would silently fork canonical persons in screening-engine) and keeps this
+module testable without any network access.
 """
 
 from __future__ import annotations
 
-from datetime import datetime
+import re
+from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qs, urljoin, urlparse
 
-import yaml
-
-from screening_crawler.assertions import AssertionState, PepAssertion
-from screening_crawler.datasets import DatasetMetadata
-from screening_crawler.errors import InvalidTransition, QuarantineRequired
+from screening_crawler.acquisition import FetchRequest
+from screening_crawler.connectors import SourceConfig
 from screening_crawler.field_inventory import FieldInventory
-from screening_crawler.model import Snapshot, SourceRecord, utc_iso
-from screening_crawler.pep import PepProjectionInput, assertion_from_parsed
+from screening_crawler.model import Snapshot, SourceRecord
+from screening_crawler.release_reader import read_raw_records, read_release_pointer
 from screening_crawler.source import ParsedRecord
 from screening_crawler.storage import BlobStore
 
+from . import portrait as portrait_module
+from . import profile_crawler
+
 ROOT = Path(__file__).parent
-
-_REQUIRED_ENTRY_FIELDS = (
-    "subject_key",
-    "assertion_kind",
-    "source_document_id",
-    "source_url_or_receipt",
-    "retrieval_timestamp",
-    "locator",
-    "supporting_passage_or_region",
-    "asserted_by",
-    "reviewed_by",
-    "state",
-    "valid_from",
-    "valid_to",
-    "precision",
-    "role_classification",
-    "person_native_key",
-    "published_name",
-    "position_native_key",
-    "published_position",
-)
+# The endpoint is configuration: metadata.yml's base_url, read once here (docs/adding-a-source.md).
+MEMBERS_URL = SourceConfig.from_path(ROOT / "metadata.yml").base_url or ""
+DECLARED_PAGE_COUNT = 7
 
 
-class GhParliamentIntakeParserV1:
-    version = "gh-parliament-intake-v1"
+def _clean(value: str) -> str:
+    return " ".join(value.split())
+
+
+class _RosterHtmlParser(HTMLParser):
+    """Extract official member cards without adding an HTML parsing dependency."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.cards: list[tuple[str, str, str, str]] = []
+        self._depth = 0
+        self._href: str | None = None
+        self._member_id: str | None = None
+        self._heading_depth = 0
+        self._paragraph_depth = 0
+        self._heading: list[str] = []
+        self._paragraph_lines: list[list[str]] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        values = dict(attrs)
+        if self._depth == 0 and tag == "a":
+            href = values.get("href") or ""
+            classes = (values.get("class") or "").split()
+            member_ids = parse_qs(urlparse(href).query).get("mp", [])
+            if "col-10" in classes and len(member_ids) == 1 and member_ids[0].isdigit():
+                self._depth = 1
+                self._href = href
+                self._member_id = member_ids[0]
+                self._heading = []
+                self._paragraph_lines = []
+                return
+        if self._depth:
+            if tag == "br":
+                if self._paragraph_depth:
+                    self._paragraph_lines.append([])
+                return
+            self._depth += 1
+            if tag == "h5":
+                self._heading_depth = self._depth
+            elif tag == "p":
+                self._paragraph_depth = self._depth
+                self._paragraph_lines = [[]]
+
+    def handle_endtag(self, tag: str) -> None:
+        if not self._depth:
+            return
+        if tag == "h5" and self._heading_depth == self._depth:
+            self._heading_depth = 0
+        elif tag == "p" and self._paragraph_depth == self._depth:
+            self._paragraph_depth = 0
+        self._depth -= 1
+        if self._depth == 0:
+            name = _clean(" ".join(self._heading))
+            lines = [_clean(" ".join(line)) for line in self._paragraph_lines]
+            lines = [line for line in lines if line]
+            if self._member_id and self._href and name and len(lines) >= 2:
+                self.cards.append((self._member_id, self._href, name, "\n".join(lines)))
+            self._href = None
+            self._member_id = None
+            self._heading_depth = 0
+            self._paragraph_depth = 0
+
+    def handle_data(self, data: str) -> None:
+        if self._heading_depth:
+            self._heading.append(data)
+        if self._paragraph_depth and self._paragraph_lines:
+            self._paragraph_lines[-1].append(data)
+
+
+def _slug(value: str) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "-", value.lower()).strip("-")
+    return slug or "committee"
+
+
+def _classify(url: str) -> str:
+    if "cspics/mps/" in url:
+        return "portrait"
+    if "mp" in parse_qs(urlparse(url).query):
+        return "profile"
+    return "roster"
+
+
+class GhParliamentRosterParserV1:
+    # v2: classifies artifacts by URL shape (roster/profile/portrait) and, for profile and
+    # portrait artifacts, emits the richer member_profile/member_committee/member_portrait
+    # record kinds -- a real behavior change from v1's roster-cards-only extraction, even
+    # though roster-card extraction itself is untouched. See docs/versioning.md.
+    version = "gh-parliament-roster-html-v2"
 
     def parse(self, snapshot: Snapshot, store: BlobStore) -> list[ParsedRecord]:
         records: list[ParsedRecord] = []
+        roster_member_ids: set[str] = set()
+        deferred_enrichment: list[ParsedRecord] = []
+
         for artifact in snapshot.artifacts:
-            body = store.get(artifact.storage_key)
-            artifact.verify(body)
-            raw = yaml.safe_load(body.decode("utf-8"))
-            if not isinstance(raw, dict) or not isinstance(raw.get("assertions"), list):
-                raise QuarantineRequired("intake file must contain an 'assertions' list")
-            for index, entry in enumerate(raw["assertions"]):
-                record = self._record_for(entry, index, artifact.id)
-                if record is not None:
-                    records.append(record)
+            kind = _classify(artifact.request_url)
+            if kind == "roster":
+                records.extend(self._parse_roster(artifact, store, roster_member_ids))
+            elif kind == "profile":
+                deferred_enrichment.extend(self._parse_profile(artifact, store))
+            else:
+                portrait_record = self._parse_portrait(artifact, store)
+                if portrait_record is not None:
+                    deferred_enrichment.append(portrait_record)
+
+        # Defensive cross-check: only keep enrichment records for members the *real* roster
+        # fetch in this same snapshot actually named -- closes the (rare) window where a
+        # member left between the previous release (which sourced this run's enrichment
+        # targets) and this run's fresh roster fetch.
+        records.extend(
+            record
+            for record in deferred_enrichment
+            if record.native.get("member_id") in roster_member_ids
+        )
         return records
 
-    def _record_for(self, entry: Any, index: int, artifact_id: str) -> ParsedRecord | None:
-        if not isinstance(entry, dict):
-            raise QuarantineRequired(f"intake entry {index} is not a mapping")
-        missing = [field for field in _REQUIRED_ENTRY_FIELDS if field not in entry]
-        if missing:
-            raise QuarantineRequired(f"intake entry {index} missing required fields: {missing}")
-        if entry["state"] != "PUBLISHED":
-            # Not yet ready for release. It stays in the intake file and
-            # will be picked up once a future review marks it PUBLISHED --
-            # not discarded, just not part of this release.
-            return None
-
-        try:
-            retrieval_timestamp = datetime.fromisoformat(entry["retrieval_timestamp"])
-        except (TypeError, ValueError) as exc:
-            raise QuarantineRequired(
-                f"intake entry {index} has an invalid retrieval_timestamp"
-            ) from exc
-
-        try:
-            assertion = PepAssertion.draft(
-                subject_key=entry["subject_key"],
-                assertion_kind=entry["assertion_kind"],
-                source_document_id=entry["source_document_id"],
-                source_url_or_receipt=entry["source_url_or_receipt"],
-                retrieval_timestamp=retrieval_timestamp,
-                locator=entry["locator"],
-                supporting_passage_or_region=entry["supporting_passage_or_region"],
-                asserted_by=entry["asserted_by"],
-                valid_from=entry["valid_from"],
-                valid_to=entry["valid_to"],
-                precision=entry["precision"],
-                role_classification=entry["role_classification"],
+    def _parse_roster(
+        self, artifact: Any, store: BlobStore, roster_member_ids: set[str]
+    ) -> list[ParsedRecord]:
+        body = store.get(artifact.storage_key)
+        artifact.verify(body)
+        parser = _RosterHtmlParser()
+        parser.feed(body.decode("utf-8", errors="strict"))
+        records: list[ParsedRecord] = []
+        for member_id, href, name, published_lines in parser.cards:
+            roster_member_ids.add(member_id)
+            constituency, party = published_lines.split("\n", maxsplit=1)
+            profile_url = urljoin(MEMBERS_URL, href)
+            records.append(
+                ParsedRecord(
+                    record_kind="occupancy",
+                    publisher_native_key=f"parliament-9-member-{member_id}",
+                    locator=profile_url,
+                    native={
+                        "member_id": member_id,
+                        "published_name": name,
+                        "constituency": constituency,
+                        "party": party,
+                        "profile_url": profile_url,
+                        "roster_kind": "current_members",
+                        "parliament_term": "9",
+                    },
+                    artifact_ids=(artifact.id,),
+                )
             )
-            assertion = assertion.transition(AssertionState.EVIDENCED)
-            assertion = assertion.transition(AssertionState.REVIEWED, actor=entry["reviewed_by"])
-            assertion = assertion.transition(AssertionState.PUBLISHED)
-        except (ValueError, InvalidTransition) as exc:
-            raise QuarantineRequired(
-                f"intake entry {index} failed assertion lifecycle validation: {exc}"
-            ) from exc
+        return records
 
-        native: dict[str, Any] = {
-            "subject_key": assertion.subject_key,
-            "assertion_kind": assertion.assertion_kind,
-            "source_document_id": assertion.source_document_id,
-            "source_url_or_receipt": assertion.source_url_or_receipt,
-            "retrieval_timestamp": utc_iso(assertion.retrieval_timestamp),
-            "locator": assertion.locator,
-            "supporting_passage_or_region": assertion.supporting_passage_or_region,
-            "asserted_by": assertion.asserted_by,
-            "reviewed_by": assertion.reviewed_by,
-            "valid_from": assertion.valid_from,
-            "valid_to": assertion.valid_to,
-            "precision": assertion.precision,
-            "role_classification": assertion.role_classification,
-            "person_native_key": entry["person_native_key"],
-            "published_name": entry["published_name"],
-            "position_native_key": entry["position_native_key"],
-            "published_position": entry["published_position"],
-        }
+    def _parse_profile(self, artifact: Any, store: BlobStore) -> list[ParsedRecord]:
+        member_id = profile_crawler.member_id_from_profile_url(artifact.request_url)
+        if member_id is None:
+            return []
+        body = store.get(artifact.storage_key)
+        artifact.verify(body)
+        parsed = profile_crawler.parse_profile_page(body.decode("utf-8", errors="strict"))
+
+        records = [
+            ParsedRecord(
+                record_kind="member_profile",
+                publisher_native_key=f"parliament-9-member-{member_id}-profile",
+                locator=artifact.request_url,
+                native={
+                    "member_id": member_id,
+                    "full_name": parsed["full_name"],
+                    "hometown": parsed["hometown"],
+                    "date_of_birth": parsed["date_of_birth"],
+                    "prior_parliaments": parsed["prior_parliaments"],
+                    "education": parsed["education"],
+                    "employment_history": parsed["employment_history"],
+                },
+                artifact_ids=(artifact.id,),
+            )
+        ]
+        for committee in parsed["committees"]:
+            records.append(
+                ParsedRecord(
+                    record_kind="member_committee",
+                    publisher_native_key=(
+                        f"parliament-9-member-{member_id}-committee-{_slug(committee['name'])}"
+                    ),
+                    locator=artifact.request_url,
+                    native={
+                        "member_id": member_id,
+                        "committee_name": committee["name"],
+                        "committee_role": committee["role"],
+                    },
+                    artifact_ids=(artifact.id,),
+                )
+            )
+        return records
+
+    def _parse_portrait(self, artifact: Any, store: BlobStore) -> ParsedRecord | None:
+        member_id = _member_id_from_portrait_url(artifact.request_url)
+        if member_id is None:
+            return None
+        try:
+            portrait_module.validate_same_host(
+                request_url=artifact.request_url,
+                redirects=artifact.redirects,
+                allowed_host=urlparse(MEMBERS_URL).hostname or "",
+            )
+            body = store.get(artifact.storage_key)
+            artifact.verify(body)
+            content_type = artifact.response_headers.get(
+                "content-type"
+            ) or artifact.response_headers.get("Content-Type")
+            image = portrait_module.decode_and_validate(body, declared_content_type=content_type)
+        except portrait_module.PortraitRejected:
+            # A failed portrait must never fail the surrounding person record (AGENTS.md's
+            # media rule) -- skip this one image, nothing else.
+            return None
         return ParsedRecord(
-            record_kind="PepOccupancyAssertion",
-            publisher_native_key=assertion.id,
-            locator=assertion.locator,
-            native=native,
-            artifact_ids=(artifact_id,),
-            asserted_valid_from=assertion.valid_from,
-            asserted_valid_to=assertion.valid_to,
-            precision=assertion.precision,
+            record_kind="member_portrait",
+            publisher_native_key=f"parliament-9-member-{member_id}-portrait",
+            locator=artifact.request_url,
+            native={
+                "member_id": member_id,
+                "image_sha256": artifact.sha256,
+                "image_storage_key": artifact.storage_key,
+                "mime_type": image.mime_type,
+                "byte_size": artifact.byte_length,
+                "width": image.width,
+                "height": image.height,
+            },
+            artifact_ids=(artifact.id,),
         )
 
 
-class GhParliamentPepAdapter:
+def _member_id_from_portrait_url(url: str) -> str | None:
+    match = re.search(r"cspics/mps/(\d+)\.jpg", url)
+    return match.group(1) if match else None
+
+
+class GhParliamentConnector:
     def __init__(self) -> None:
-        self.metadata = DatasetMetadata.from_path(ROOT / "metadata.yml")
+        self.metadata = SourceConfig.from_path(ROOT / "metadata.yml")
         self.metadata.validate()
-        self.parser = GhParliamentIntakeParserV1()
+        self.parser = GhParliamentRosterParserV1()
         self.inventory = FieldInventory.from_path(ROOT / "fields.yml")
-        self.mapping_version = self.metadata.mapping_version
+        self.enrichment_targets: tuple[tuple[str, str], ...] = ()
+        # Set only for the one run that transitions a fresh environment from roster-only to
+        # roster+profile+portrait -- see prepare_for_run. None (the default, every other run)
+        # means pipeline.py's generic per-dataset anomaly_threshold applies unchanged.
+        self.anomaly_threshold_override: float | None = None
+
+    def prepare_for_run(self, *, output_root: Path) -> None:
+        """Optional hook the run engine calls before building the acquisition plan (see
+        run.py). Reads this dataset's own previously published release -- a local disk read,
+        never a live fetch -- to learn which members to enrich this run. No previous release
+        (a fresh environment's very first run) means no enrichment targets: that run captures
+        the roster only, and the *next* run enriches every member it named."""
+        previous = read_release_pointer(output_root, self.metadata.key)
+        if previous is None:
+            self.enrichment_targets = ()
+            return
+        rows = self._raw_rows_from_release(previous)
+        self.enrichment_targets = profile_crawler.enrichment_targets_from_occupancy_rows(rows)
+        previously_enriched = any(row.get("record_type") == "member_profile" for row in rows)
+        if self.enrichment_targets and not previously_enriched:
+            # The one-time transition: every member goes from contributing 1 record (occupancy)
+            # to 3-5 (occupancy + profile + committees + portrait), a large, real, and fully
+            # expected jump that has nothing to do with a publisher-side data anomaly.
+            self.anomaly_threshold_override = 10.0
+
+    @staticmethod
+    def _raw_rows_from_release(release_dir: Path) -> list[dict[str, Any]]:
+        try:
+            return list(read_raw_records(release_dir))
+        except Exception:  # best-effort enrichment; never block the roster crawl
+            return []
+
+    def acquisition_requests(self) -> tuple[FetchRequest, ...]:
+        roster = tuple(
+            FetchRequest(
+                url=MEMBERS_URL if page == 1 else f"{MEMBERS_URL}?page={page}",
+                headers={},
+            )
+            for page in range(1, DECLARED_PAGE_COUNT + 1)
+        )
+        enrichment: list[FetchRequest] = []
+        for member_id, profile_url in self.enrichment_targets:
+            enrichment.append(FetchRequest(url=profile_url, headers={}))
+            enrichment.append(
+                FetchRequest(
+                    url=profile_crawler.portrait_url_for(member_id, base_url=MEMBERS_URL),
+                    headers={},
+                )
+            )
+        return roster + tuple(enrichment)
 
     def validate_source(
         self, snapshot: Snapshot, records: list[SourceRecord], store: BlobStore
     ) -> list[str]:
-        del snapshot, store
+        del store
         findings: list[str] = []
-        if not records:
+        roster_artifacts = [a for a in snapshot.artifacts if _classify(a.request_url) == "roster"]
+        if len(roster_artifacts) != DECLARED_PAGE_COUNT:
             findings.append(
-                "gh_parliament intake produced no PUBLISHED assertions "
-                "(intake/current.yml is still a placeholder, or nothing has cleared review yet)"
+                f"expected {DECLARED_PAGE_COUNT} Parliament roster pages, "
+                f"received {len(roster_artifacts)}"
             )
+        occupancy = [record for record in records if record.record_kind == "occupancy"]
+        # A structural floor catches an error page or selector drift without hard-coding a
+        # political headcount (vacancies and membership can legitimately change).
+        if len(occupancy) < 200:
+            findings.append(f"official roster yielded only {len(occupancy)} member cards")
+        native_ids = [record.publisher_native_key for record in occupancy]
+        if len(native_ids) != len(set(native_ids)):
+            findings.append("official roster contains duplicate Parliament member identifiers")
+        if any(not re.fullmatch(r"parliament-9-member-\d+", key) for key in native_ids):
+            findings.append("official roster emitted an invalid member identifier")
         return findings
 
-    def projection_input_for(self, record: SourceRecord) -> PepProjectionInput:
-        native = record.parsed
-        return PepProjectionInput(
-            source_record=record,
-            person_native_key=native["person_native_key"],
-            published_name=native["published_name"],
-            name_source_path="$.published_name",
-            position_native_key=native["position_native_key"],
-            published_position=native["published_position"],
-            position_source_path="$.published_position",
-            valid_from=native.get("valid_from"),
-            valid_to=native.get("valid_to"),
-            date_precision=native["precision"],
-        )
 
-    def assertion_for(self, record: SourceRecord) -> PepAssertion:
-        return assertion_from_parsed(record)
-
-
-adapter = GhParliamentPepAdapter()
+connector = GhParliamentConnector()

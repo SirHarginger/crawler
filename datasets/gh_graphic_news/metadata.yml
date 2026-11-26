@@ -1,0 +1,99 @@
+key: gh_graphic_news
+name: Graphic Online -- news RSS feed
+publisher: Graphic Online (Graphic Communications Group Ltd)
+jurisdiction: gh
+category: news
+authority_tier: RELIABLE_MEDIA
+official: false
+legal_basis: informational
+distribution_restriction: public
+redistribution_basis: >-
+  Graphic Online's own public RSS feed (https://www.graphic.com.gh/news?format=feed&type=rss),
+  listed as a Sitemap in the publisher's robots.txt. robots.txt (checked live 2026-09-02) is
+  permissive for User-agent: * -- it disallows Joomla infrastructure directories plus a handful
+  of legacy/section paths (/archive/, /item/, /date/, /general-news/, /monthlyarchive/, /blog/,
+  ...), but the /news/ section, its sub-sections and the RSS feeds are all allowed. It blocks
+  ia_archiver and archive.org_bot specifically; it explicitly ALLOWS meta-externalagent; there
+  is no generic AI-bot block, no llms.txt and no ai.txt (both 404), and no Content-Signal
+  directive. bingbot is given Crawl-delay: 10. RELIABLE_MEDIA per docs/source-registry.md's
+  trust model: supporting evidence only, never a canonical PEP/sanctions fact on its own
+  say-so. See docs/media-crawler-source-audit.md and docs/media-source-graphic.md.
+dataset_scope: >-
+  The ~25 most recently published articles in Graphic Online's all-news RSS feed at fetch time.
+  The feed item carries only a headline + excerpt + link + pubDate + category, never the full
+  body, so this connector fetches each article page for `itemprop="articleBody"` text. Not a
+  historical archive: older articles roll off the feed window and an article's absence from a
+  later fetch is never a publisher deletion (see docs/media-source-graphic.md's "What this
+  source is not"). Two-phase acquisition -- feed this run, article bodies next run -- the same
+  one-connector pattern gh_gna_news and gh_parliament use.
+connector_type: rss
+schedule: every_2_hours
+priority: 150
+enabled: true
+change_detection: content_hash
+# A multi-artifact crawl (feed + up to 25 article pages) is never an unambiguous whole-source
+# 304, so this connector uses per-record content-hash diffing, not the HTTP conditional-GET
+# short-circuit gh_myjoyonline_news's single full-body RSS fetch can use.
+freshness_slo_hours: 12
+anomaly_threshold: 0.9
+# 25 article-page fetches per run after the feed. robots gives bingbot Crawl-delay: 10; this
+# connector is far below that -- a 0.5 s politeness delay upper bound per request, the same
+# mechanism gh_parliament and gh_gna_news use.
+request_pacing_seconds: 0.5
+parser_version: gh-graphic-news-rss-html-v1
+base_url: https://www.graphic.com.gh/news?format=feed&type=rss
+expected_content_type: application/rss+xml
+
+# Collector settings (docs/decisions/collectors-from-configuration.md), replacing crawler.py,
+# which stalled the same way gh_gna_news did (article targets taken from an old release, then
+# discarded for not being in the current feed). The feed and the new articles it links are now
+# fetched in one run. Same record kinds and field names, so the engine needs no change.
+acquire:
+  collector: page_index
+  replaces_crawler_py: true
+  index_format: rss
+  # Any .html page under a content section; the robots.txt-disallowed sections are excluded.
+  item_url_pattern: '^https?://(?:www\.)?graphic\.com\.gh/(?!(?:administrator|bin|cache|cli|includes|installation|language|layouts|libraries|logs|tmp|xmlrpc|monthlyarchive|archive|item|worldcup|testone|blog|date|temp-asia|general-news|temp|adan|electiondev)/)[^?#]*/[^/?#]+\.html$'
+  url_rules: {keep_query: false}
+  max_new_items_per_run: 25
+extract:
+  format: html
+  item_kind: NewsArticle
+  ref_kind: NewsArticleRef
+  ref_fields: {url: canonical_url, title: headline, rank: discovery_rank, published: published_at,
+               categories: tags}
+  key_field: canonical_url
+  valid_from_field: published_at
+  required: [canonical_url, headline, published_at, article_text]
+  jsonld: false
+  empty_message: gh_graphic_news produced no article links from a fetched feed
+  fields:
+    canonical_url:
+      - {css: "link[rel=canonical]", attr: href, as: url,
+         pattern: '^(https?://(?:www\.)?graphic\.com\.gh/[^?#]*/[^/?#]+\.html)$'}
+      - {request: url, as: url}
+    discovered_url: {request: url}
+    source_native_id: {field: canonical_url}
+    headline:
+      - {index: title}
+      - {css: "meta[property='og:title']", attr: content, pattern: '^(.*?)(?: \| .*)?$'}
+      - {css: "title", pattern: '^(.*?)(?: \| .*)?$'}
+    published_at:
+      - {index: published}
+      - {css: "time[datetime]", attr: datetime, as: utc_datetime}
+    # The body, without the page furniture Graphic places in and after it: newsletter box,
+    # "Read also" links, the share strip (docs/media-source-graphic.md).
+    article_text:
+      css: "[itemprop=articleBody]"
+      as: paragraphs
+      exclude: "div.pagenavigation, div.article-info, div.item-social, div.tags, div.related, footer, aside"
+      cut_at: '(?i)\n\n(?:Our newsletter gives you access|Read also:|Sign Me Up|Share on Facebook|Message\s*$)'
+      min_length: 120
+    language: {value: en}
+    authors: {css: "[itemprop=author]", many: true, reject: [graphiconline, graphic online]}
+    tags: {index: categories, many: true}
+    lead_image_url:
+      - {css: "meta[property='og:image']", attr: content, as: url}
+      - {css: "meta[name='og:image']", attr: content, as: url}
+      - {css: "img[itemprop=image]", attr: src, as: url}
+    image_urls: {field: lead_image_url, many: true}

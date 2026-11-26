@@ -1,0 +1,18 @@
+SELECT DISTINCT ?person ?statement ?position ?scope ?start ?startPrecision ?end ?endPrecision ?org ?replaces ?replacedBy ?districtLabel ?termLabel ?groupLabel WHERE {
+  {
+    ?person wdt:P31 wd:Q5; p:P39 ?statement. ?statement ps:P39 ?position.
+    { ?position wdt:P17 wd:Q117 } UNION { ?position wdt:P1001 wd:Q117 }
+    BIND("ghana_position" AS ?scope)
+  } UNION {
+    ?person wdt:P31 wd:Q5; wdt:P27 wd:Q117; p:P39 ?statement. ?statement ps:P39 ?position.
+    BIND("ghanaian_citizen" AS ?scope)
+  }
+  OPTIONAL { ?statement pqv:P580 ?sv. ?sv wikibase:timeValue ?start; wikibase:timePrecision ?startPrecision }
+  OPTIONAL { ?statement pqv:P582 ?ev. ?ev wikibase:timeValue ?end; wikibase:timePrecision ?endPrecision }
+  OPTIONAL { ?statement pq:P2389|pq:P642|pq:P108 ?org }
+  OPTIONAL { ?statement pq:P1365 ?replaces }
+  OPTIONAL { ?statement pq:P1366 ?replacedBy }
+  OPTIONAL { ?statement pq:P768 ?district. ?district rdfs:label ?districtLabel FILTER(LANG(?districtLabel) = "en") }
+  OPTIONAL { ?statement pq:P2937 ?term. ?term rdfs:label ?termLabel FILTER(LANG(?termLabel) = "en") }
+  OPTIONAL { ?statement pq:P4100 ?group. ?group rdfs:label ?groupLabel FILTER(LANG(?groupLabel) = "en") }
+}

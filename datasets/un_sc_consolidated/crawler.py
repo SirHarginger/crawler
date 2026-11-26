@@ -1,4 +1,4 @@
-"""Versioned parser, interpretation, and projection for UN-shaped XML fixtures."""
+"""Versioned parser and projection for UN-shaped XML fixtures."""
 
 from __future__ import annotations
 
@@ -7,12 +7,10 @@ from pathlib import Path
 from typing import Any
 from xml.etree import ElementTree
 
-from screening_crawler.datasets import DatasetMetadata
-from screening_crawler.domain import DomainObject
+from screening_crawler.connectors import SourceConfig
 from screening_crawler.errors import QuarantineRequired
 from screening_crawler.field_inventory import FieldInventory
 from screening_crawler.model import Snapshot, SourceRecord
-from screening_crawler.projection import PropertyInput
 from screening_crawler.source import ParsedRecord
 from screening_crawler.storage import BlobStore
 
@@ -177,171 +175,20 @@ class UnXmlParserV1:
         return native
 
 
-def _as_strings(value: Any) -> list[str]:
-    """Some `<TAG><VALUE>...</VALUE></TAG>`-wrapped leaves genuinely repeat VALUE within a
-    single wrapper in the live source (observed: a dual-nationality individual's single
-    <NATIONALITY> element carrying two <VALUE> children, not two <NATIONALITY> elements) --
-    `_native_value`'s grouping collapses that to a plain string when there's exactly one, or
-    a list when there's more than one. Every wrapped-VALUE read in `properties_for` goes
-    through this so a genuinely-multi-valued field is never truncated to its first value or
-    passed as a raw list into a code path (`ids.stable_id`) that requires strings.
+class UnConnector:
+    """FollowTheMoney projection (name/alias/address/program/... mapping) used to live here as
+    ``UnProjectionProfileV1``; it moved to screening-engine's ``sanctions/normalizers/
+    un_sc_consolidated.py`` when normalization became the engine's responsibility -- see
+    docs/decisions/crawler-engine-boundary.md. Nothing about the native field shape changed:
+    the engine's normalizer reads the exact same DATAID/FIRST_NAME/UN_LIST_TYPE/... keys this
+    parser has always produced.
     """
-    if value is None:
-        return []
-    if isinstance(value, list):
-        return [item for item in value if item]
-    return [value] if value else []
 
-
-class UnProjectionProfileV1:
-    source_key = "un_sc_consolidated"
-    # v2 (2026-08-06): property selection extended -- gender, title, position, documents
-    # (passportNumber/idNumber), place of birth, program, notes, sourceUrl, modifiedAt,
-    # original-script alias, and a `topics: sanction` marker were added (docs/versioning.md:
-    # "property selection... changes" requires a bump).
-    mapping_version = "un-ftm-v2"
-
-    def schema_for(self, record: SourceRecord) -> str:
-        return {"INDIVIDUAL": "Person", "ENTITY": "Organization"}[record.record_kind]
-
-    def properties_for(self, record: SourceRecord) -> list[PropertyInput]:
-        native = record.parsed
-        output: list[PropertyInput] = []
-        name_parts = [
-            native[field] for field in ("FIRST_NAME", "SECOND_NAME", "THIRD_NAME", "FOURTH_NAME") if native.get(field)
-        ]
-        if name_parts:
-            output.append(
-                PropertyInput(
-                    "name",
-                    " ".join(name_parts),
-                    "$.FIRST_NAME|$.SECOND_NAME|$.THIRD_NAME|$.FOURTH_NAME",
-                    "derived",
-                    "join_publisher_name_parts",
-                    "1",
-                    "\x1f".join(name_parts),
-                )
-            )
-        prefix = "INDIVIDUAL" if record.record_kind == "INDIVIDUAL" else "ENTITY"
-        for index, alias in enumerate(native.get(f"{prefix}_ALIAS", [])):
-            if value := alias.get("ALIAS_NAME"):
-                output.append(PropertyInput("alias", value, f"$.{prefix}_ALIAS[{index}].ALIAS_NAME"))
-        for index, address in enumerate(native.get(f"{prefix}_ADDRESS", [])):
-            # FollowTheMoney's `address` property is a single free-text string, not a
-            # structured object -- compose the parts the publisher actually supplied rather
-            # than reporting only CITY (the fuller STREET/STATE_PROVINCE/ZIP_CODE detail
-            # still survives independently in Layer 1's `parsed`, so nothing here is lost,
-            # only what's *projected* is now more complete than before).
-            parts = [address.get(part) for part in ("STREET", "CITY", "STATE_PROVINCE", "ZIP_CODE")]
-            composed = ", ".join(part for part in parts if part)
-            if composed:
-                output.append(
-                    PropertyInput(
-                        "address", composed, f"$.{prefix}_ADDRESS[{index}]", "derived", "join_address_parts"
-                    )
-                )
-            if value := address.get("COUNTRY"):
-                output.append(PropertyInput("country", value, f"$.{prefix}_ADDRESS[{index}].COUNTRY"))
-        # Fields common to both INDIVIDUAL and ENTITY records: sanctions/list information,
-        # source links, and amendment/update dates (doc requirement: "amendment/update date").
-        if value := native.get("UN_LIST_TYPE"):
-            output.append(PropertyInput("program", value, "$.UN_LIST_TYPE"))
-        if value := native.get("COMMENTS1"):
-            output.append(PropertyInput("notes", value, "$.COMMENTS1"))
-        if value := native.get("INTERPOL_LINK"):
-            output.append(PropertyInput("sourceUrl", value, "$.INTERPOL_LINK"))
-        original_script = native.get("NAME_ORIGINAL_SCRIPT")
-        original_script_value = original_script.get("VALUE") if isinstance(original_script, dict) else original_script
-        if original_script_value:
-            # A name in its original (often non-Latin) script is still a name form for this
-            # entity, not a separate fact about it -- FollowTheMoney has no dedicated
-            # "original script" property, and `alias` is the closest honest fit.
-            output.append(PropertyInput("alias", original_script_value, "$.NAME_ORIGINAL_SCRIPT"))
-        modified_source = native.get("LAST_REVIEWED_ON") or native.get("LAST_DAY_UPDATED")
-        if isinstance(modified_source, dict):
-            path = "LAST_REVIEWED_ON" if native.get("LAST_REVIEWED_ON") else "LAST_DAY_UPDATED"
-            for value in _as_strings(modified_source.get("VALUE")):
-                output.append(PropertyInput("modifiedAt", value, f"$.{path}.VALUE"))
-        # This dataset's own risk_semantics is "sanction" (metadata.yml) -- every entity it
-        # produces is, by construction, a sanctions-list entry. Without this, nothing in the
-        # projected entity itself says so: `topics` (not a filename or a database column) is
-        # what screening-engine's Yente-compatibility layer actually reads to flag an entity
-        # as a match target (`registry.topic.RISKS` intersection, indexer/yente54.py).
-        output.append(PropertyInput("topics", "sanction", "$.UN_LIST_TYPE", "inferred", "dataset_risk_semantics"))
-        if record.record_kind == "INDIVIDUAL":
-            if value := native.get("GENDER"):
-                output.append(PropertyInput("gender", value, "$.GENDER"))
-            title = native.get("TITLE")
-            if isinstance(title, dict):
-                for value in _as_strings(title.get("VALUE")):
-                    output.append(PropertyInput("title", value, "$.TITLE.VALUE"))
-            designation = native.get("DESIGNATION")
-            if isinstance(designation, dict):
-                for value in _as_strings(designation.get("VALUE")):
-                    output.append(PropertyInput("position", value, "$.DESIGNATION.VALUE"))
-            for index, item in enumerate(native.get("INDIVIDUAL_DATE_OF_BIRTH", [])):
-                for field in ("DATE", "YEAR"):
-                    if value := item.get(field):
-                        output.append(PropertyInput("birthDate", value, f"$.INDIVIDUAL_DATE_OF_BIRTH[{index}].{field}"))
-            for index, item in enumerate(native.get("NATIONALITY", [])):
-                for value in _as_strings(item.get("VALUE")):
-                    output.append(PropertyInput("nationality", value, f"$.NATIONALITY[{index}].VALUE"))
-            for index, item in enumerate(native.get("INDIVIDUAL_PLACE_OF_BIRTH", [])):
-                parts = [item.get(part) for part in ("CITY", "STATE_PROVINCE", "COUNTRY")]
-                composed = ", ".join(part for part in parts if part)
-                if composed:
-                    output.append(
-                        PropertyInput(
-                            "birthPlace", composed, f"$.INDIVIDUAL_PLACE_OF_BIRTH[{index}]", "derived", "join_place_parts"
-                        )
-                    )
-            for index, document in enumerate(native.get("INDIVIDUAL_DOCUMENT", [])):
-                number = document.get("NUMBER")
-                if not number:
-                    continue
-                doc_type = (document.get("TYPE_OF_DOCUMENT") or "").lower()
-                # FollowTheMoney has no generic "identity document number" property; route by
-                # the publisher's own stated document type rather than inventing a distinction
-                # it didn't make. The full document (type, issuing country/city, dates, notes)
-                # is retained regardless in Layer 1 (`record.parsed`), so this routing decision
-                # never loses the underlying evidence, only chooses which projected property a
-                # human/matcher sees it under.
-                prop = "passportNumber" if "passport" in doc_type else "idNumber"
-                output.append(PropertyInput(prop, number, f"$.INDIVIDUAL_DOCUMENT[{index}].NUMBER"))
-        if value := native.get("LISTED_ON"):
-            output.append(PropertyInput("createdAt", value, "$.LISTED_ON"))
-        return output
-
-
-class UnDomainInterpreterV1:
-    version = "un-domain-v1"
-    justification = "UN list type and reference structure carry source-specific legal meaning."
-
-    def interpret(self, records: list[SourceRecord]) -> list[DomainObject]:
-        return [
-            DomainObject.create(
-                source_key=record.source_key,
-                kind="UnDesignationContext",
-                source_record_ids=(record.id,),
-                data={
-                    "list_type": record.parsed["UN_LIST_TYPE"],
-                    "reference_number": record.parsed["REFERENCE_NUMBER"],
-                    "listed_on": record.parsed["LISTED_ON"],
-                },
-                interpretation_version=self.version,
-            )
-            for record in records
-        ]
-
-
-class UnDatasetAdapter:
     def __init__(self) -> None:
-        self.metadata = DatasetMetadata.from_path(ROOT / "metadata.yml")
+        self.metadata = SourceConfig.from_path(ROOT / "metadata.yml")
         self.metadata.validate()
         self.parser = UnXmlParserV1()
         self.inventory = FieldInventory.from_path(ROOT / "fields.yml")
-        self.projection_profile = UnProjectionProfileV1()
-        self.domain_interpreter = UnDomainInterpreterV1()
 
     def validate_source(self, snapshot: Snapshot, records: list[SourceRecord], store: BlobStore) -> list[str]:
         del snapshot, store
@@ -351,4 +198,4 @@ class UnDatasetAdapter:
         return findings
 
 
-adapter = UnDatasetAdapter()
+connector = UnConnector()

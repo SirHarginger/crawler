@@ -1,31 +1,61 @@
 key: eu_fsf
-title: EU Consolidated List of Persons, Groups and Entities Subject to EU Financial Sanctions
-publisher_authority: European Commission, Financial Sanctions Database (FSD)
+name: EU Consolidated List of Persons, Groups and Entities Subject to EU Financial Sanctions
+publisher: European Commission, Financial Sanctions Database (FSD)
+jurisdiction: international
+category: sanctions
+authority_tier: AUTHORITATIVE
+official: true
 legal_basis: contractual
-risk_semantics: sanction
-expected_cadence: conditional_polling
-freshness_slo_hours: 2
-anomaly_threshold: 0.15
 distribution_restriction: public
 redistribution_basis: Primary publisher public record; operational review still required
 dataset_scope: EU financial sanctions designations as supplied by the publisher
+connector_type: xml
+# Ghana time (src/screening_crawler/scheduling.py): a cheap "has it changed?" check every
+# 2 hours, and always checked successfully in the three hours before 07:00.
+schedule: {check_every: 2h, ready_by: "07:00"}
+priority: 22
+enabled: true
+change_detection: etag_last_modified
+freshness_slo_hours: 2
+anomaly_threshold: 0.15
 parser_version: eu-fsf-xml-v1
-mapping_version: eu-fsf-ftm-v1
-normalization_version: base-v1
-layer_1_5_enabled: true
-layer_1_5_justification: The EU FSF separates the sanctioned party from its regulation/legal-instrument membership, which FollowTheMoney flattens.
-source_endpoint: https://webgate.ec.europa.eu/fsd/fsf/public/files/xmlFullSanctionsList_1_1/content?token=dG9rZW4tMjAxNw
-source_format: >-
-  EU Financial Sanctions Files (FSF) XML export. This URL responded live on
-  2026-08-06 with content exceeding this session's fetch tool's 10 MB cap --
-  evidence of a live, substantial response, but the content itself was NOT
-  independently inspected this session (unlike un_sc_consolidated, where full
-  content was fetched and confirmed). Element structure below (sanctionEntity
-  records carrying logicalId/euReferenceNumber, a subjectType classification
-  code, and repeated nameAlias/address/citizenship/identification/birthdate/
-  regulation groups expressed mostly as XML attributes rather than nested
-  text elements) is built from the EU FSF schema's long-published, stable
-  public documentation, not from a live capture. This is meaningfully less
-  verified than un_sc_consolidated or us_ofac_sdn -- confirm field and
-  attribute names against a live capture
-  (`screening-crawler record-fixture eu_fsf`) before any production crawl.
+# Confirmed against a real live crawl on 2026-08-24 (~6,200 sanctionEntity records, real
+# publisher content -- e.g. real historical Iraq-programme designees). The core element
+# structure documented below was correct: sanctionEntity records carrying logicalId/
+# euReferenceNumber, a subjectType classification code, and repeated nameAlias/address/
+# citizenship/identification/birthdate/regulation groups expressed mostly as XML attributes.
+# The live capture did surface 45 attribute names within those same groups (plus
+# designationDate/designationDetails/unitedNationId at the top level) that weren't yet in
+# fields.yml's reviewed disposition list -- added there as `retained` (evidence, not mapped),
+# consistent with their sibling attributes in the same groups. Nothing was being silently
+# dropped by the parser itself (every attribute is captured by its generic fallback); this was
+# the field-inventory review gate correctly refusing to publish an unreviewed field, exactly as
+# designed.
+base_url: https://webgate.ec.europa.eu/fsd/fsf/public/files/xmlFullSanctionsList_1_1/content?token=dG9rZW4tMjAxNw
+expected_content_type: application/xml
+
+# Collector settings (docs/decisions/collectors-from-configuration.md). crawler.py still wins
+# while it exists; these settings are proven against it record by record before it is removed.
+acquire:
+  collector: file
+extract:
+  format: xml
+  records: [sanctionEntity]
+  kind: {field: subjectTypeCode, allowed: [P, E]}
+  key: logicalId
+  locator: "/sanctionEntity[logicalId={key}]"
+  empty_message: EU FSF snapshot contains no designation records
+  # Each group keeps its attributes and everything nested in it (the regulation each alias,
+  # address or document was listed under, notes, contact details). Groups that repeat are
+  # always lists, so one field never appears under two shapes.
+  shape:
+    attributes: true
+    copy: {subjectTypeCode: subjectType@classificationCode}
+    repeated: [remark]
+    sections:
+      nameAlias: {path: nameAlias, shape: {attributes: true, repeated: [remark]}}
+      citizenship: {path: citizenship, shape: {attributes: true, repeated: [remark]}}
+      address: {path: address, shape: {attributes: true, repeated: [contactInfo, remark]}}
+      birthdate: {path: birthdate, shape: {attributes: true, repeated: [remark]}}
+      identification: {path: identification, shape: {attributes: true, repeated: [remark]}}
+      regulation: {path: regulation, shape: {attributes: true}}

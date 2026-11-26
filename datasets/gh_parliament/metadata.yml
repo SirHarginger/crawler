@@ -1,35 +1,31 @@
 key: gh_parliament
-title: Parliament of Ghana -- Members of Parliament
-publisher_authority: Parliament of Ghana
+name: Parliament of Ghana -- Members of Parliament
+publisher: Parliament of Ghana
+jurisdiction: gh
+category: pep_official
+authority_tier: AUTHORITATIVE
+official: true
 legal_basis: informational
-risk_semantics: pep
-expected_cadence: scheduled_weekly
+distribution_restriction: public
+redistribution_basis: Primary publisher public roster
+dataset_scope: >-
+  Complete current-member roster for Ghana's Ninth Parliament as published across the
+  official Parliament member pages. Historical changes are retained through successive
+  complete snapshots; the list does not itself publish exact appointment or end dates.
+connector_type: html
+# Ghana time (src/screening_crawler/scheduling.py): hundreds of requests a run, so only
+# in Ghana's night, when the publisher's servers are quiet.
+schedule: {check_every: 7d, window: "00:00-05:00"}
+priority: 100
+enabled: true
+change_detection: content_hash
 freshness_slo_hours: 168
 anomaly_threshold: 0.15
-distribution_restriction: public
-redistribution_basis: Primary publisher public record; operational review still required
-dataset_scope: >-
-  Current and former Members of Parliament of Ghana, as recorded by this
-  dataset's reviewed intake process (see intake/current.yml).
-parser_version: gh-parliament-intake-v1
-mapping_version: gh-parliament-pep-map-v1
-normalization_version: base-v1
-layer_1_5_enabled: false
-layer_1_5_justification: null
-source_endpoint: null
-source_format: >-
-  This is not a machine-crawled source. Per the system documentation section
-  4.7, Ghana PEP data is assembled by people: an analyst transcribes an
-  occupancy claim from a public-record source (e.g. a Parliament of Ghana
-  gazette or official register page), cites the document, and a second
-  person independently reviews it before it may be published. This
-  dataset's intake/current.yml is that reviewed record, not a live feed,
-  and is built into a release with
-  `screening-crawler build-pep-release gh_parliament`, not `crawl-dataset`.
-  intake/current.yml ships EMPTY: this repository has been given no real,
-  reviewed Ghana Parliament membership data, and fabricating entries about
-  real people would be exactly the defamation risk the system documentation
-  warns against ("an assertion we cannot evidence is a defamation claim we
-  cannot defend"). Populating it is a compliance/data-entry task, not an
-  engineering one; the machinery is proven with synthetic data in
-  tests/test_gh_parliament.py.
+parser_version: gh-parliament-roster-html-v2
+base_url: https://www.parliament.gh/members
+expected_content_type: text/html
+# Once a roster release exists, a run's acquisition plan also includes one profile-page fetch
+# and one portrait-image fetch per member (~540 additional requests on top of the 7 roster
+# pages) -- see crawler.py's `prepare_for_run`/`acquisition_requests`. This paces those
+# requests against the live government site rather than firing them back-to-back.
+request_pacing_seconds: 0.3

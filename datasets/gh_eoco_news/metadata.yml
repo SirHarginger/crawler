@@ -1,0 +1,57 @@
+key: gh_eoco_news
+name: Economic and Organised Crime Office (EOCO) -- news and releases
+publisher: Economic and Organised Crime Office, Ghana
+jurisdiction: gh
+category: government_release
+authority_tier: AUTHORITATIVE
+official: true
+legal_basis: informational
+distribution_restriction: public
+redistribution_basis: >-
+  EOCO's own public website (https://eoco.gov.gh/), RSS feed advertised on its news page; robots.txt
+  read and honoured by the crawler's traffic gate. Terms of use: owner review pending (2026-11-01).
+dataset_scope: >-
+  EOCO news and news releases (investigations, suspects invited or arrested, prosecutions) as
+  published in its news feed, with each release's page and any attached documents. An
+  announcement is what EOCO said on the date it said it, not a finding about anyone.
+connector_type: rss
+schedule: {check_every: 6h, ready_by: "07:00"}
+priority: 120
+enabled: true
+change_detection: content_hash
+freshness_slo_hours: 24
+anomaly_threshold: 0.9
+parser_version: gh-eoco-news-page-index-v1
+base_url: https://eoco.gov.gh/news-info/news?format=feed&type=rss
+expected_content_type: application/rss+xml
+
+# Read by the page_index collector (docs/decisions/collectors-from-configuration.md); no crawler.py.
+acquire:
+  collector: page_index
+  index_format: rss
+  item_url_pattern: '^https://eoco\.gov\.gh/news-info/news/\d+-[a-z0-9-]+$'
+  url_rules: {keep_query: false}
+  max_new_items_per_run: 20
+extract:
+  format: html
+  item_kind: OfficialNotice
+  ref_kind: OfficialNoticeRef
+  ref_fields: {url: url, title: title, rank: rank, published: published_at, categories: categories,
+               description: summary}
+  key_field: url
+  valid_from_field: published_at
+  required: [url, title]
+  jsonld: false
+  empty_message: gh_eoco_news produced no notice links from a fetched feed
+  fields:
+    url: {request: url, as: url}
+    title: [{index: title}, {css: "[itemprop=headline]"}, {css: "h1"}]
+    published_at: [{index: published}, {css: "time[datetime]", attr: datetime, as: utc_datetime}]
+    categories: {index: categories, many: true}
+    summary: {index: description}
+    # EOCO publishes each release as an image of the signed document, with a short heading in
+    # text beside it: both are kept (the images by address only; reading their text would need
+    # OCR, not done here).
+    body: {css: "div.wf-columns", as: paragraphs}
+    release_images: {css: "div.wf-column img", attr: src, as: url, many: true}
+    documents: {css: "a[href$='.pdf'], a[href$='.PDF']", attr: href, as: url, many: true}

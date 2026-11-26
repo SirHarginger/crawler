@@ -437,3 +437,463 @@ on the `screening-engine` side (`ReleaseImporter.import_release`) against this p
 live UN release bundle -- neither sandbox has had a live Postgres this whole engagement. The
 crawler-side half (produce a real, checksummed, independently-verifiable bundle) is proven;
 the database-write half is not.
+
+## 8. File map — Phase 9 ("Core Architecture Refactor": crawler/engine boundary)
+
+The task this phase implements: enforce, in code, that this repository never does entity
+resolution, PEP classification, or sanctions interpretation -- it stops at `RawRecord ->
+Release`. Full rationale in `docs/decisions/crawler-engine-boundary.md` (new this phase); this
+is the file map and honesty record.
+
+```text
+src/screening_crawler/
+  raw_record.py     new -- RawRecord dataclass + from_source_record()/to_dict()
+  record_diff.py     new -- replaces diff.py; diff_raw_records() keyed on
+                     (record_type, source_record_id) -> content_hash only, never retains
+                     payload (tracemalloc-proven in test_record_diff.py)
+  connectors.py      new -- replaces datasets.py; SourceConfig (was DatasetMetadata),
+                     Connector Protocol (was DatasetAdapter), load_connector()
+  diff.py, datasets.py, projection.py, normalization.py, name_library.py   deleted --
+                     FollowTheMoney projection and its supporting modules; the projection
+                     *step* was removed, not relocated as code (see the ADR for why)
+  pipeline.py, release.py, validation.py, pep.py, run.py, cli.py, release_reader.py, ids.py
+                     rewritten to produce/consume RawRecord and record_diff instead of
+                     entities/projection_statements; adapter -> connector renamed throughout
+  cli.py             + crawl-due (priority-ordered, schedule-driven), source-health;
+                     _crawl/_crawl_due now isolate one source's unexpected bug from the rest
+                     of a --all/crawl-due batch (previously such a bug could abort the batch)
+
+schemas/
+  raw-record.schema.json      new
+  release-manifest.schema.json  v2 -- raw_records role replaces entities/projection_statements;
+                     no more ftm_schema_version/mapping_version/normalization_version
+
+datasets/*/metadata.yml (all 9)  rewritten to the new SourceConfig field set, including
+                     authority_tier (AUTHORITATIVE/RELIABLE_MEDIA/OPEN_DATA/UNVERIFIED) --
+                     the source trust model docs/source-registry.md documents
+
+docs/               README + architecture.md rewritten; source-registry.md, connectors.md,
+                     raw-record-contract.md, scheduling.md, releases-and-provenance.md,
+                     testing-and-evaluation.md, adding-a-source.md, decisions/ all new;
+                     release-contract.md and source-onboarding.md retired in favor of the new
+                     files above; operations.md/versioning.md/public-private-boundary.md/
+                     field-inventory.md/the quarantine runbook updated in place
+
+tests/              test_record_diff.py replaces test_diff.py; test_diff.py/test_projection.py/
+                     test_name_library.py deleted; every dataset's test file rewritten to
+                     assert native payload fields instead of projected properties;
+                     test_run_engine.py/test_cli_crawl.py/test_cli_reference_ops.py updated
+                     for the connector/base_url renames; one new isolation regression test
+```
+
+**Known, explicitly tracked limitation**: only `un_sc_consolidated` and `gh_parliament` have an
+engine-side normalizer wired up in `screening-engine` as of this phase (see that repo's own
+progress notes). Every other dataset here produces valid, schema-conformant `RawRecord`s with no
+consumer yet built for them -- this is a scope decision, not an oversight, and is the same
+limitation `docs/decisions/crawler-engine-boundary.md` names directly.
+
+**Verification**: `pytest tests -q` -- 137 passed, 1 known failure
+(`test_schema_sync.py::test_release_manifest_schema_matches_screening_engine_sibling_repo`,
+expected until the mirrored schema is copied into `screening-engine` as part of this same
+refactor); `ruff check .` and `mypy src datasets` both clean;
+`tools/check_public_repo.py` passes.
+
+## Live source verification (2026-08-24, screening-engine's sanctions-completion task)
+
+All five sanctions sources' real, live URLs were reachable and fetched successfully. Three
+published cleanly: `un_sc_consolidated` (1,011 records), `us_ofac_consolidated` (481, after
+fixing `datasets/us_ofac_consolidated/fields.yml` -- 14 real field paths observed live but not
+yet reviewed, `akaList`/`idList` cardinality caps raised from 20 to 40 after real records with up
+to 28/32 entries), `eu_fsf` (6,234, after the same class of fix -- 45 field paths,
+`nameAlias`/`address` caps raised from 20 to 200/40 after real records with up to 145/27
+entries). Both corrections are exactly what each dataset's own `metadata.yml` already flagged as
+needing live confirmation before a production crawl -- now confirmed, not still open.
+
+Two sources did **not** publish, and neither was patched over:
+
+- `us_ofac_sdn`: the real list is 19,249 records, 1,876 of them (9.7%) `sdnType=Vessel`/
+  `Aircraft` -- kinds this connector deliberately doesn't model (`QuarantineRequired` rather than
+  guessing at an unmodeled schema). Modeling them needs a real entity-type decision on the engine
+  side too (today: person/organization only); out of scope for a "smallest correction."
+- `gb_ofsi`: the real, current UK Sanctions List (published by FCDO, not the historical OFSI
+  `ConList.xml`) uses a different XML schema entirely -- `<Designations><Designation>` with
+  `Names`/`NameType` and `IndividualEntityShip`, not the modeled `<ConsolidatedList>
+  <FinancialSanctionsTarget>` with positional `Name1..Name6` and `GroupTypeDescription`. Zero
+  records parsed. This is exactly what the dataset's own "least-verified dataset onboarded so
+  far" note anticipated; a real parser rewrite is needed and was not attempted here.
+
+One incidental fix: `src/screening_crawler/field_inventory.py` had a pre-existing
+`ruff check .` finding (`UP038`, unrelated to any of the above) fixed to keep that gate clean.
+
+## Ghana historical PEP coverage + media-crawler source audit
+
+Populated `datasets/gh_article71/intake/current.yml` (25 entries: 7 historical Chief Justices,
+1980-2017-overlapping succession, plus the current 18-seat Supreme Court bench) and
+`datasets/gh_siga_boards/intake/current.yml` (9 entries: SIGA's own governing board) with real,
+cited data -- both were empty placeholders before. Every entry was sourced from
+`judicial.gov.gh`/`siga.gov.gh` pages fetched and verified byte-for-byte (not read through a
+summarizing tool) before transcription, and every entry is staged at `state: EVIDENCED`, **never
+`PUBLISHED`** -- the parser's `reviewed_by != asserted_by` dual-review gate cannot honestly be
+satisfied by a single AI session pretending to be two people, so nothing here reaches a release
+or the live database until an actual second person reviews it against the cited URL. Verified:
+`build-pep-release` for both correctly quarantines with "no PUBLISHED assertions" against the
+populated files. Full source audit (what's covered, what's genuinely blocked and why -- two
+government-gazette archives were found and rejected as sources because their own `robots.txt`
+explicitly disallows AI-crawling) is `docs/ghana-pep-coverage.md` in the screening-engine repo,
+since it documents cross-repo coverage state, not just this repo's data.
+
+`tests/test_gh_pep_datasets.py` updated: `gh_mmdce`/`gh_siga_boards`'s "still an empty
+placeholder" test now only covers `gh_mmdce` (genuinely still empty -- the ministry's MMDCE
+appointments are scattered across individual news posts, not a structured directory, a larger
+research effort not attempted this session); a new parametrized test covers `gh_article71`/
+`gh_siga_boards` instead, asserting the actual safety invariant (nothing published, every entry
+cited, dual-review still pending) rather than "empty".
+
+Separately, a real source audit for the live media-crawler milestone (Ghana News Agency,
+MyJoyOnline, Graphic Online -- the task's first three named publishers) is
+`docs/media-crawler-source-audit.md`: MyJoyOnline has a working RSS feed with full article text
+inline plus a Google News Sitemap, no AI-bot exclusion found, and is recommended as the first
+real connector target; GNA and Graphic Online are real and permissive but their actual feed/
+discovery paths weren't resolved this session. No connector code was written -- scaffolding
+stops at the documented audit, per this session's own priority order (Ghana PEP coverage first).
+
+Validation this session: `pytest` 158 passed (1 pre-existing, unrelated failure deselected --
+`test_no_generated_data_is_present_in_repository_tree`, caused by already-committed `releases/`
+bundles predating this session, not by anything above), `ruff check src datasets tests` clean,
+`mypy src datasets` clean (the project's own documented command; `tests/` is intentionally not
+mypy-strict per README).
+
+## Ghana PEP review-package governance + the first live media connector (MyJoyOnline)
+
+Two-objective session, per explicit user scoping: (A) move the 34 `EVIDENCED` Ghana PEP entries
+toward legitimate publication if independent review was genuinely available, else build a real
+review package and stop; (B) one complete, production-quality live media vertical slice.
+
+**Objective A**: no independent reviewer was available (still a single AI session) --
+`docs/pep-review-governance.md` (new) documents the check and the decision not to self-publish in
+full. Built `screening_crawler.review_package` + `screening-crawler
+generate-pep-review-package <key>` (new CLI command, read-only w.r.t. the intake file) and
+generated `docs/reviews/gh_article71-review-package.md` (25 entries) and
+`docs/reviews/gh_siga_boards-review-package.md` (9 entries) -- deterministic, regeneratable
+Markdown a human reviewer can actually work from. Re-ran `build-pep-release` for both: still
+correctly quarantines with "produced no PUBLISHED assertions". **Zero entries published, zero
+intake-file edits, zero engine ingestion this session** -- governance was not bypassed.
+
+**Objective B**: `datasets/gh_myjoyonline_news/` -- the first real `news`/`RELIABLE_MEDIA` source.
+Re-verified the live source directly before coding (robots.txt still permissive, feed still real
+with `content:encoded` full-text, `ETag`/`Last-Modified` both present). RSS-only discovery
+(`content:encoded` already carries the full article body -- no second canonical-page fetch
+needed for text; `news-sitemap.xml` confirmed real but deliberately not wired in v1). New
+`record_kind: "NewsArticle"` `RawRecord` contract (`docs/media-source-myjoyonline.md` has the
+full field table and every scope decision -- what's captured, what's deliberately not: no
+`modified_at`, no `section`, no image bytes). XML-entity-expansion hardening
+(`_reject_dangerous_xml`) scoped to this connector only, existing gov-source XML parsers
+untouched. No new HTTP dependency -- stdlib `urllib` (`HttpFetchTransport`, unchanged) handled
+the feed fine.
+
+Real live proof, this session, three sequential runs against the actual production feed: (1)
+first crawl published a release with 50/50 articles extracted, zero field-coverage quarantine
+findings, clean human-readable `article_text` (script tags correctly stripped, verified by
+reading raw `raw_records.ndjson` output directly); (2) an immediate second crawl came back
+`UNCHANGED` (real HTTP 304 via the feed's own `ETag`) -- no duplicate release; (3) after polling
+until the live feed's `ETag` actually changed (a real background `Monitor` task, not a fixed
+sleep), a third crawl published again with `diff_summary`: 45 unchanged, 3 amended, 2 added, 2
+removed, net `percentage_delta: 0.0` -- exactly the expected shape for a rolling ~50-item window
+turning over normally, no duplicate explosion, `anomaly_threshold: 0.9` nowhere close to
+tripping. Full detail in `docs/media-source-myjoyonline.md`'s "Live crawl results".
+13 new connector tests (`tests/test_gh_myjoyonline_news.py`) plus 4 for the review-package
+renderer (`tests/test_review_package.py`) cover: valid extraction, per-item malformation being
+skipped (not quarantining the whole feed), script-tag stripping, tracking-parameter
+canonicalization, author/tag/image conditional capture, UTC date parsing, regeneration
+determinism, zero-item/malformed-XML/DOCTYPE quarantine, and duplicate-canonical-URL rejection.
+
+`docs/media-crawler-architecture.md` (new) records what's reused vs. genuinely new vs.
+deliberately not built yet (no second connector, no shared discovery abstraction from a sample
+size of one, no image-byte acquisition, no `httpx` decision forced from one source).
+`docs/adding-a-source.md`/`docs/source-registry.md` updated to move MyJoyOnline from "planned" to
+shipped.
+
+Validation: `pytest tests/` 175 passed, same 1 pre-existing unrelated failure
+(`test_no_generated_data_is_present_in_repository_tree`, confirmed via `git status --short
+releases/` showing zero changes attributable to this session). `ruff check src datasets tests`
+clean. `mypy src datasets` clean.
+
+---
+
+## SESSION -- PHASE 8A: GHANA NEWS AGENCY (second media source)
+
+**Live source audit.** Canonical site is `https://gna.org.gh/` (WordPress). The domain
+`www.ghananewsagency.org` is an **unrelated parked GoDaddy for-sale listing**, not GNA. GNA
+`robots.txt` is Yoast-standard permissive (only wp-admin/search/wp-json disallowed); **no
+`llms.txt` / `ai.txt` / Content-Signal / AI-bot block**. **NOT blocked.** No usable RSS/Atom
+(all `/feed` URLs `301` -> home); WordPress core sitemap lists posts oldest-first with no
+`<lastmod>`. Discovery therefore = the publisher's own **front page** (~90-95 dated article
+links); bodies from individual article pages (Yoast JSON-LD `NewsArticle` + `entry-content`
+div). Full audit: `docs/media-source-gna.md`.
+
+**Connector** (`datasets/gh_gna_news/`, `connector_type: html`, `change_detection:
+content_hash`, `request_pacing_seconds: 0.5`, parser `gh-gna-news-html-v1`). **Two-phase
+acquisition**, the `gh_parliament` pattern: `acquisition_requests()` returns the front page
+plus (once a prior release exists on disk) the newest 20 article URLs, ranked by
+`discovery_rank`. Emits `NewsArticleRef` (front-page link: `canonical_url`, `headline`,
+`discovery_rank`) on the bootstrap run and for unfetched links; `NewsArticle` (the shared
+media payload + `modified_at` + `discovery_rank`) for fetched article pages. `articleSection`
+-> `tags[]`. Defensive cross-check drops a target URL the current front page no longer links.
+Quarantines on: no front-page artifact, zero article links, a document > 4 MB. Skips (never
+raises) a single unparseable article page. No GNA-only schema invented.
+
+**Live crawl.** Run 1 (bootstrap): 94 `NewsArticleRef`, PUBLISHED. Run 2 (enriched): 20
+`NewsArticle` (ranks 0-19, text 638-7297 chars, `published_at` 20/20, `modified_at` 20/20,
+`authors` 20/20, `lead_image_url` 11/20) + 74 `NewsArticleRef`, PUBLISHED, ~13-29 s. Run 3
+(steady state): 20 fresh bodies, diff `added/removed` from real wire velocity, no mass
+duplication -- the engine retains every Article.
+
+**MyJoy vs GNA.** Different: discovery (RSS vs front-page HTML + N fetches), acquisition phases
+(1 vs 2), body source (inline vs article page), change detection (HTTP 304 vs content_hash),
+`modified_at` (absent vs present), date format (RFC 2822 vs ISO 8601). Same: authority tier,
+`RELIABLE_MEDIA` trust rule, body normalization (strip HTML -> paragraph text), `NewsArticle`
+payload shape. **Shared-abstraction review: no shared media framework extracted from two
+connectors** -- the only genuine duplication is two ~15-line helpers (HTML->text, date->ISO);
+deferred to connector #3.
+
+**Tests.** `tests/test_gh_gna_news.py` (12): front-page discovery order/filtering, article
+payload extraction, unusable-page skip, two-phase bootstrap vs enriched, stale-target drop,
+no-front-page quarantine, zero-links quarantine, oversized-document refusal, metadata
+validity. All synthetic fixtures ("Faketown", "Synthetic Minister", 2099 dates). `ruff check`
++ `mypy src datasets` clean. `pytest`: `test_gh_gna_news.py` 12/12, registry/field/pipeline
+suites green; the one pre-existing failure
+(`test_no_generated_data_is_present_in_repository_tree`) is local `releases/` artifacts from
+Aug 24-27, gitignored, unrelated to this session.
+
+Docs: `docs/media-source-gna.md` (new), `docs/media-crawler-architecture.md`. No Git writes.
+
+---
+
+## SESSION -- PHASE 8B: GRAPHIC ONLINE (third media source) + shared media helpers
+
+**Live audit.** `www.graphic.com.gh` (Joomla behind Cloudflare). robots.txt permissive for
+content (disallows Joomla infra + `/archive/`, `/item/`, `/date/`, `/general-news/`, `/blog/`,
+...); blocks `ia_archiver` / `archive.org_bot` only; explicitly allows `meta-externalagent`;
+**no llms.txt / ai.txt / Content-Signal / AI-bot block -- NOT blocked**. Has a **working news
+RSS feed** (`/news?format=feed&type=rss`, ~25 items) but the item `<description>` is an excerpt
+only -- full body from article pages (`itemprop="articleBody"`). Named journalist bylines
+(`itemprop="author"`; house byline "GraphicOnline" dropped). **No `dateModified`** anywhere.
+Full audit: `docs/media-source-graphic.md`.
+
+**Connector** (`datasets/gh_graphic_news/`, `connector_type: rss`, `change_detection:
+content_hash`, `request_pacing_seconds: 0.5`, parser `gh-graphic-news-rss-html-v1`).
+**Two-phase acquisition** (the `gh_gna_news` pattern): feed -> `NewsArticleRef` bootstrap ->
+next run fetches the newest 25 article bodies by `discovery_rank`. Shared `NewsArticle` payload
++ `discovery_rank`; no `modified_at`. `_trim_trailing_chrome` cuts the in-body newsletter CTA /
+"Read also:" / share strip (added mid-session after the first crawl leaked chrome). 14 tests
+(synthetic fixtures).
+
+**Live crawl.** Run 1: 25 `NewsArticleRef`, PUBLISHED. Run 2: 25 `NewsArticle` (text
+800-7297 ch, published_at 25/25, authors 24/25, image 24/25 after the og:image fix), ~24 s.
+Run 3 (steady state): 0 added / 0 removed. Graphic publishes ~2.4 articles/hour -- well within
+the 25/run capacity.
+
+**Third-connector generalization (8B-38/39).** Extracted `src/screening_crawler/mediaparse.py`
+-- `html_to_paragraph_text`, `strip_tags`, `rfc822_to_utc_iso`, `iso8601_to_utc_iso`,
+`reject_xml_doctype` -- now genuinely duplicated verbatim across all three media connectors.
+MyJoy / GNA / Graphic refactored onto it (also removed a dead `_MONTHS` dict in GNA).
+**No base connector class, no plugin framework** -- two-phase acquisition (GNA discovers from
+HTML, Graphic from RSS), canonical-URL rules and field sets stay source-specific. `test_mediaparse.py`
+(6 tests). All 3 connector suites + registry/field/pipeline/parliament regression: 59 green.
+
+**Validation.** `ruff check src datasets tests` clean, `mypy src datasets` clean (52 files).
+`pytest`: 206 passed, 1 failed -- the failure is the pre-existing unrelated
+`test_no_generated_data_is_present_in_repository_tree` (local `releases/` artifacts from
+Aug 24-27, gitignored). `docs/media-source-graphic.md` (new), `docs/media-crawler-architecture.md`,
+`docs/source-registry.md`. No Git writes.
+
+## Phase 8C -- Citi Newsroom, the fourth media source (single-phase JSON)
+
+**Source audit** (`citinewsroom.com`, WordPress + Cloudflare). `robots.txt` is **fully
+permissive** -- `User-agent: * / Allow: /`, no `Disallow`, no `Crawl-delay`. No llms.txt /
+ai.txt / Content-Signal / AI-bot block. A generic fetcher gets Cloudflare `403`; the project's
+own identified transport (`User-Agent: screening-crawler/<version>`, plain stdlib GET, no
+stealth) gets **HTTP 200 everywhere** -- and the connector uses that same transport. **NOT
+blocked.** No usable RSS (all `/feed` URLs `302` -> home, like GNA). But the **WordPress core
+REST API** (`GET /wp-json/wp/v2/posts?per_page=40&_embed=1`) returns the full body
+(`content.rendered`), `date_gmt` + `modified_gmt`, canonical `link`, named byline, tags and
+featured image in one JSON response. Full audit: `docs/media-source-citi.md`.
+
+**Connector** (`datasets/gh_citi_news/`, `connector_type: json`, `change_detection:
+content_hash`, `request_pacing_seconds: 0.0`, parser `gh-citi-news-wp-json-v1`).
+**Single-phase** -- one JSON request per run, **no `NewsArticleRef` bootstrap, no
+`discovery_rank`, no article-page refetch**. The first real departure from the two-phase
+`prepare_for_run` / `acquisition_requests` pattern GNA and Graphic share. First media source
+with a real source-provided `modified_at` (`modified_gmt`, ~28% of a window). Body cleanup
+removes wp-embedded oEmbed cards, `<iframe>` embeds and a trailing "Read Also:" promo before
+`mediaparse.html_to_paragraph_text`. Article-URL pattern allows percent-escapes in the slug
+(WordPress URL-encodes `GH¢` -> `gh%c2%a2`). 18 tests (synthetic fixtures), incl. a
+deterministic release-to-release incrementality test (one post edited, one rolled off, one
+new).
+
+**Live crawl.** Run 1: `PUBLISHED`, `release-807b21fc…`, **40 `NewsArticle`** (no refs), ~4 s,
+1 request. Body 779-6423 ch; `published_at` 40/40, `modified_at` 12/40, `authors` 35/40,
+`tags` 40/40, `lead_image_url` 40/40. Representative articles span politics/government, legal
+(Supreme Court), crime/road-safety, business. Run 2 (same dir, ~2 min later): fetched fresh,
+diff `unchanged=40, added=0, removed=0` (Citi published nothing in the interval) -- no
+duplicate explosion, no false deletion -- then the immutable-release builder correctly refused
+a duplicate content-derived release. Citi publishes ~3.2 articles/hour (weekday); the 40/run
+window has ample headroom for a 2-hourly poll.
+
+**Known shared-run-engine gap (surfaced, not fixed -- no run-engine redesign this phase).**
+`run.py` reaches the terminal `UNCHANGED` state only on an HTTP `304`. A `content_hash` source
+with byte-stable upstream (Citi's REST endpoint offers no `304`) ends an identical re-crawl in
+`VALIDATION_FAILED` at the immutable-release guard instead. GNA/Graphic never hit this (their
+feed/front-page bytes shift every poll). Recommended follow-up: an "empty diff -> `UNCHANGED`,
+skip release build" short-circuit for every `content_hash` source. Details:
+`docs/media-source-citi.md`.
+
+**Fourth-connector generalization (8C-47/48).** `mediaparse.py` **unchanged** -- Citi reuses
+`html_to_paragraph_text` / `strip_tags` / `iso8601_to_utc_iso`; its JSON feed-safety check
+(non-empty JSON array) replaces `reject_xml_doctype`, and its chrome trim stays local. GNA and
+Citi now share a verbatim 4-line canonical-URL rule (force trailing slash) -- **not** extracted
+(2 adopters; the extract-at-3 bar `mediaparse.py` itself was created under). Still **no base
+connector class, no plugin framework**.
+
+**Validation.** `ruff check src datasets tests` clean, `mypy src datasets` clean (54 files).
+`pytest`: 223 passed, 1 failed -- the failure is the pre-existing unrelated
+`test_no_generated_data_is_present_in_repository_tree` (local `releases/` artifacts from
+Aug 24-27, gitignored). `docs/media-source-citi.md` (new), `docs/media-crawler-architecture.md`,
+`docs/source-registry.md`, `docs/media-crawler-source-audit.md`. No Git writes.
+
+## Gate 8C.1 -- content_hash unchanged-run remediation (run engine)
+
+**Defect** (surfaced by `gh_citi_news` in Phase 8C, generic): `run.py` reached the terminal
+`UNCHANGED` state only on an HTTP `304`. A `content_hash` source never sends a conditional
+request, so a byte-stable upstream always answers `200` with the full body -- which was then
+parsed, diffed to "nothing changed", and handed to `ReleaseBuilder.build`, which computed the
+same content-derived release id and raised `FileExistsError` (caught as `VALIDATION_FAILED`).
+HTTP-304 sources terminate before a body is diffed and never hit it.
+
+**Fix** (`src/screening_crawler/run.py`, generic -- no Citi special-case): after the diff,
+before the anomaly gate -- if a previous release exists AND `not delta.added and not
+delta.amended and not delta.removed` AND `delta.unchanged_count > 0`, transition to `UNCHANGED`
+(recording `previous_release_id`) and return without building a Release. The
+`unchanged_count > 0` guard keeps a source that returned nothing / collapsed in volume on its
+existing failure path. HTTP-304 short-circuit and MyJoy's conditional-GET behaviour unchanged.
+
+**Tests** (`tests/test_run_engine.py`, 3 new): `test_content_hash_identical_second_run_is_
+unchanged_not_validation_failed` (identical HTTP-200 rerun -> `UNCHANGED`, `error_code None`,
+`release_id None`, `healthy`, `previous_release_id` retained, `DIFFING` in transitions, exactly
+one Release on disk); `test_content_hash_changed_second_run_still_publishes` (added 1 ->
+`PUBLISHED`, 2 Releases); `test_content_hash_malformed_second_source_still_fails_safely`
+(non-array JSON -> `VALIDATION_FAILED`/`PARSE_FAILED`/`QUARANTINED`, `healthy False`, 1
+Release). Regression across all `content_hash` connectors + the ETag path green.
+
+**Proven live:** `gh_citi_news` 4th crawl (byte-stable upstream) -> `UNCHANGED`; `gh_3news_news`
+run 3 (feed + 25 pages byte-stable) -> `UNCHANGED`. No spurious `VALIDATION_FAILED`, no
+duplicate Release.
+
+## Phase 8D -- 3News, the fifth media source (two-phase RSS, Next.js RSC body)
+
+**Source audit** (`3news.com`, Media General Ghana; Next.js App Router + Cloudflare).
+`robots.txt`: `User-agent: *` -> `Allow: /` (only `/api/`, `/admin/`, `/_next/`, auth routes
+disallowed) plus a Cloudflare-managed `Content-Signal: search=yes,ai-train=no,use=reference`
+(Article 4 EU DSM Directive reservation). The connector's UA (`screening-crawler/<version>`)
+is not any of the specifically-disallowed crawler names and is not spoofed -> falls under
+`User-agent: *`. **NOT blocked.** The Content-Signal is honoured: content is indexed for
+retrieval, stored as reference evidence (headline + link + summary), and no model trains on it
+(the deterministic Phase-6 path). WP REST disabled; **working RSS feed** (`/feed.xml`,
+excerpt-only). Full audit: `docs/media-source-3news.md`.
+
+**Connector** (`datasets/gh_3news_news/`, `connector_type: rss`, `change_detection:
+content_hash`, `request_pacing_seconds: 0.5`, parser `gh-3news-news-rss-rsc-v1`).
+**Two-phase** -- feed -> `NewsArticleRef` bootstrap -> next run fetches the newest 25 article
+pages by `discovery_rank`. The article body is extracted from the Next.js **React Server
+Components stream** (the longest length-prefixed `<ref>:T<hexlen>,<html>` blob inside
+`self.__next_f.push(...)`). Third media source with a real source `modified_at`
+(`article:modified_time`). 14 tests (synthetic fixtures with a synthetic RSC stream).
+
+**Live crawl.** Run 1: 50 `NewsArticleRef` PUBLISHED (~1.8 s). Run 2: 25 `NewsArticle` + 25
+`NewsArticleRef` PUBLISHED (~80 s; body 1189-7822 ch, modified_at 25/25, authors 17/25, image
+25/25). Run 3 (byte-stable): **`UNCHANGED`** (Gate 8C.1 on a second content_hash source). Diff
+`added 25 / removed 25 / unchanged 25` on the bootstrap->enriched transition is record-kind
+churn (ref->article for the 25 bodied URLs), not a deletion -- total count unchanged.
+
+**Engine.** `gh_3news_news` in `db/seed_sources.sql` (test + dev; fresh-schema PASS). Real
+release ingested via the real boundary functions: 50 raw (25 NewsArticle + 25 NewsArticleRef)
+-> **25 Articles / 25 Observations, 0 rejected**; `NewsArticleRef` ignored; idempotent
+re-ingest. Association (`media_association_v2` unchanged): **1 LINKED, 3 POSSIBLE, 0 AMBIGUOUS,
+0 REJECTED**. The LINKED (Abdul-Fatawu Alhassan, MP for Yendi) manually verified correct -- the
+DVLA-Yendi-office article states "The Member of Parliament for Yendi, Abdul-Fatawu Alhassan,
+described the commissioning..." + a direct quote. Classification: **1 NEUTRAL_INFORMATIONAL /
+NONE, 0 ADVERSE** (routine local event). Evidence: **1 3News Evidence item** (OTHER_MEDIA).
+
+**Fifth-connector generalization (8D-47/48).** `mediaparse.rank_prior_release_targets`
+extracted (3News is the third verbatim copy of the two-phase `prepare_for_run` body); GNA /
+Graphic / 3News refactored onto it. Still **no base class / framework** -- canonical-URL rules
+diverge (3News *strips* the trailing slash GNA/Citi *force*), body extraction and field sets
+stay per-connector.
+
+**Validation.** `ruff check src datasets tests` clean, `mypy src datasets` clean (56 files).
+`pytest`: 241 passed, 1 failed -- the pre-existing unrelated
+`test_no_generated_data_is_present_in_repository_tree` (local `releases/` artifacts, Aug 24-27,
+gitignored). `docs/media-source-3news.md` (new), `docs/media-crawler-architecture.md`,
+`docs/source-registry.md`, `docs/media-crawler-source-audit.md`. No Git writes.
+
+## Phase 8E -- Ghanaian Times, the sixth media source (single-phase WP REST)
+
+**Source audit** (`ghanaiantimes.com.gh`, New Times Corporation -- Ghana's state-owned daily;
+WordPress). `robots.txt` is the plainest of the six: standard Yoast `User-agent: * /
+Disallow:` (an empty Disallow = allow everything), only declaring the sitemap -- **no
+llms.txt / ai.txt / Content-Signal / TDM directive / crawl-delay / bot block. NOT blocked.**
+The site exposes BOTH a full-content RSS feed (`/feed/`, `content:encoded`, but only 10 items)
+and a working WP REST API. The connector uses the REST API's 40-item window. Full audit:
+`docs/media-source-ghanaian-times.md`.
+
+**Connector** (`datasets/gh_ghanaian_times_news/`, `connector_type: json`, `change_detection:
+content_hash`, `request_pacing_seconds: 0.0`, parser `gh-ghanaian-times-news-wp-json-v1`).
+**Single-phase**, the `gh_citi_news` shape -- one JSON request per run, no `NewsArticleRef`
+bootstrap. Two source-specific wrinkles handled locally: (1) `_embedded.author` is always the
+generic account "Admin1", so the byline is read from the trailing "By: <name>" body paragraph
+(splitting only on " & " / " and " into <=2 names, dropping house bylines); (2)
+`content.rendered` ends with a "GTimeslogo" chrome image + a "#TimesNewsPlus" / "Follow our
+WhatsApp Channel" / "Read More" cross-promo (teaser posts truncate the body at "Read More" --
+the lead is kept verbatim). 17 tests (synthetic fixtures). Fastest cadence of the six (~4.2
+articles/hour).
+
+**Live crawl.** Run 1: `PUBLISHED`, `release-3ed5603c...`, ~6 s, 1 request, **40 NewsArticle**,
+0 skipped (body 264-12818 ch, modified_at 40/40, authors 20/40, tags 0/40 -- GT has categories
+but no post_tag terms, image 36/40). Coverage of the nine-board dissolution, the NAM address,
+the Chief Imam / optional-Arabic statement, the New Winneba mob attack -- the official-statement
+overlap Phase 8E targeted. Run 2 (byte-stable): **`UNCHANGED`** (Gate 8C.1 on the third
+content_hash source; no VALIDATION_FAILED, no second Release, `previous_release_id` retained).
+
+**Engine.** `gh_ghanaian_times_news` in `db/seed_sources.sql` (test + dev; fresh-schema PASS).
+Real release ingested via the real boundary functions: 40 raw -> **40 Articles / 40
+Observations, 0 rejected**; idempotent re-ingest. `regroup_source`: **1 group of 2** -- a
+*within-source* exact duplicate (the newsroom published "13 Premier League clubs secure SSNIT
+Clearance Certificates" twice, slugs `.../certificates/` and `.../certificates-2/`, byte-
+identical headline+body). `media_dedup_v1` (`EXACT_NORMALIZED_HEADLINE_BODY`, per-source) is
+working exactly as designed for a same-publisher duplicate -- **NOT a cross-source v2 group,
+NOT a policy change**. Association (`media_association_v2` unchanged): **0 LINKED, 4 POSSIBLE,
+0 AMBIGUOUS, 0 REJECTED** (Elizabeth Ofosu-Adjare / Felix Kwakye Ofosu / Haruna Iddrisu passing
+mentions; Alex Saab / Cilia Flores incidental in a Venezuela-oilfields wire story -- all
+`incidental`/`lead_paragraph` POSSIBLE, correctly not LINKED). 0 classifications, 0 ADVERSE, 0
+Evidence items.
+
+**Sixth-connector generalization (8E-54/55).** `mediaparse.py` **unchanged** -- the review
+found no new genuinely-verbatim duplication: Ghanaian Times and Citi share the WP-REST parse
+*shape* but differ in the byline source, the URL pattern and the chrome markers. Still no base
+class / framework -- six readable source-specific connectors + small shared helpers.
+
+**Validation.** `ruff check src datasets tests` clean, `mypy src datasets` clean (58 files).
+`pytest`: 258 passed, 1 failed -- the pre-existing unrelated
+`test_no_generated_data_is_present_in_repository_tree` (local `releases/` artifacts, Aug 24-27,
+gitignored). `docs/media-source-ghanaian-times.md` (new), `docs/media-crawler-architecture.md`,
+`docs/source-registry.md`, `docs/media-crawler-source-audit.md`. No Git writes.
+
+## 2026-11-26 -- Source collection plan (decisions recorded, nothing built)
+
+Every crawler decision from 2026-11-10 to 2026-11-26 is now in one place,
+[docs/source-collection-plan.md](docs/source-collection-plan.md): no move of the development
+database (the server is loaded by a fresh crawl), capture every published field, raw bytes kept
+so parsers re-read instead of re-fetching, the unchanged boundary (normalizing and spelling
+variants are engine work), the sanctions formats (on hold), stated relationships, GDELT as
+discovery only, ORC on hold, refused websites not crawled, the source-adding skill, descriptive
+names. The work is ordered there with descriptive dataset keys.

@@ -1,0 +1,1023 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://screening-crawler.local/schemas/collector-settings.schema.json",
+  "title": "Collector settings: the acquire and extract sections of a source's metadata.yml",
+  "description": "docs/decisions/collectors-from-configuration.md. A source whose acquire.collector is not 'custom' needs no crawler.py.",
+  "type": "object",
+  "required": [
+    "acquire",
+    "extract"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "acquire": {
+      "type": "object",
+      "required": [
+        "collector"
+      ],
+      "properties": {
+        "collector": {
+          "enum": [
+            "file",
+            "page_index",
+            "page_table",
+            "api",
+            "custom"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "collector": {
+                "enum": [
+                  "file",
+                  "custom"
+                ]
+              }
+            }
+          },
+          "then": {
+            "additionalProperties": false,
+            "properties": {
+              "collector": true,
+              "compression": {
+                "enum": [
+                  "none",
+                  "gzip",
+                  "zip"
+                ],
+                "default": "none"
+              },
+              "member": {
+                "type": "string",
+                "minLength": 1
+              },
+              "max_uncompressed_bytes": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "replaces_crawler_py": {
+                "type": "boolean",
+                "description": "Run this source from these settings even though a hand-written crawler.py still exists (kept until the owner removes it)."
+              },
+              "file_link": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "pattern"
+                ],
+                "description": "base_url is the publisher's page; the file is the link on it whose address matches `pattern`. For lists republished under a new file name each update.",
+                "properties": {
+                  "css": {
+                    "type": "string",
+                    "minLength": 1,
+                    "default": "a[href]",
+                    "description": "CSS selector for candidate <a> elements."
+                  },
+                  "pattern": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Regex the absolute link address must contain a match for."
+                  },
+                  "pick": {
+                    "enum": [
+                      "only",
+                      "first",
+                      "last"
+                    ],
+                    "default": "only",
+                    "description": "only: exactly one distinct match or the run fails; first/last: in page order."
+                  }
+                }
+              }
+            },
+            "if": {
+              "properties": {
+                "compression": {
+                  "const": "zip"
+                }
+              },
+              "required": [
+                "compression"
+              ]
+            },
+            "then": {
+              "required": [
+                "member"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "collector": {
+                "const": "page_index"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "item_url_pattern"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "collector": true,
+              "index_urls": {
+                "$ref": "#/$defs/urls"
+              },
+              "item_links": {
+                "type": "string",
+                "minLength": 1,
+                "description": "CSS selector for the <a> elements linking to items."
+              },
+              "item_url_pattern": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Regex every item address must match (after making it absolute)."
+              },
+              "keep_query": {
+                "type": "boolean",
+                "default": false
+              },
+              "next_page": {
+                "type": "string",
+                "minLength": 1
+              },
+              "max_index_pages": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100,
+                "default": 1
+              },
+              "max_new_items_per_run": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 500,
+                "default": 20
+              },
+              "replaces_crawler_py": {
+                "type": "boolean",
+                "description": "Run this source from these settings even though a hand-written crawler.py still exists (kept until the owner removes it)."
+              },
+              "index_format": {
+                "enum": [
+                  "html",
+                  "rss",
+                  "atom"
+                ],
+                "default": "html"
+              },
+              "url_rules": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "keep_query": {
+                    "type": "boolean"
+                  },
+                  "trailing_slash": {
+                    "enum": [
+                      "keep",
+                      "strip",
+                      "add"
+                    ]
+                  },
+                  "host_aliases": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  }
+                }
+              }
+            },
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "index_format": {
+                      "const": "html"
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "item_links"
+                  ]
+                }
+              },
+              {
+                "if": {
+                  "not": {
+                    "required": [
+                      "index_format"
+                    ]
+                  }
+                },
+                "then": {
+                  "required": [
+                    "item_links"
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "collector": {
+                "const": "page_table"
+              }
+            }
+          },
+          "then": {
+            "additionalProperties": false,
+            "properties": {
+              "collector": true,
+              "index_urls": {
+                "$ref": "#/$defs/urls"
+              },
+              "next_page": {
+                "type": "string",
+                "minLength": 1
+              },
+              "max_pages": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000,
+                "default": 50
+              },
+              "replaces_crawler_py": {
+                "type": "boolean",
+                "description": "Run this source from these settings even though a hand-written crawler.py still exists (kept until the owner removes it)."
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "collector": {
+                "const": "api"
+              }
+            }
+          },
+          "then": {
+            "additionalProperties": false,
+            "properties": {
+              "collector": true,
+              "query": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": [
+                    "string",
+                    "integer"
+                  ]
+                }
+              },
+              "headers": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "pagination": {
+                "type": "object",
+                "required": [
+                  "style"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "style": {
+                    "enum": [
+                      "none",
+                      "page",
+                      "offset",
+                      "cursor"
+                    ]
+                  },
+                  "param": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "start": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "size_param": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "size": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10000
+                  },
+                  "cursor_path": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "total_path": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "max_pages": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10000,
+                    "default": 200
+                  }
+                },
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": {
+                        "style": {
+                          "enum": [
+                            "page",
+                            "offset",
+                            "cursor"
+                          ]
+                        }
+                      }
+                    },
+                    "then": {
+                      "required": [
+                        "param"
+                      ]
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "style": {
+                          "const": "cursor"
+                        }
+                      }
+                    },
+                    "then": {
+                      "required": [
+                        "cursor_path"
+                      ]
+                    }
+                  }
+                ]
+              },
+              "replaces_crawler_py": {
+                "type": "boolean",
+                "description": "Run this source from these settings even though a hand-written crawler.py still exists (kept until the owner removes it)."
+              }
+            }
+          }
+        }
+      ]
+    },
+    "extract": {
+      "type": "object",
+      "required": [
+        "format"
+      ],
+      "properties": {
+        "format": {
+          "enum": [
+            "xml",
+            "csv",
+            "xlsx",
+            "json",
+            "pdf",
+            "html"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "format": {
+                "const": "xml"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "records",
+              "key",
+              "kind"
+            ],
+            "properties": {
+              "format": true,
+              "key": {
+                "$ref": "#/$defs/key"
+              },
+              "key_separator": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kind": {
+                "$ref": "#/$defs/kind"
+              },
+              "locator": {
+                "type": "string"
+              },
+              "empty_message": {
+                "type": "string"
+              },
+              "records": {
+                "$ref": "#/$defs/names"
+              },
+              "structure": {
+                "type": "object",
+                "additionalProperties": {
+                  "$ref": "#/$defs/names"
+                }
+              },
+              "shape": {
+                "$ref": "#/$defs/shape"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "format": {
+                "enum": [
+                  "csv",
+                  "xlsx",
+                  "pdf"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "key",
+              "kind"
+            ],
+            "properties": {
+              "format": true,
+              "key": {
+                "$ref": "#/$defs/key"
+              },
+              "key_separator": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kind": {
+                "$ref": "#/$defs/kind"
+              },
+              "locator": {
+                "type": "string"
+              },
+              "empty_message": {
+                "type": "string"
+              },
+              "encoding": {
+                "type": "string"
+              },
+              "delimiter": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1
+              },
+              "sheet": {
+                "type": "string",
+                "minLength": 1
+              },
+              "header_row": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "format": {
+                "const": "json"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "key",
+              "kind"
+            ],
+            "properties": {
+              "format": true,
+              "key": {
+                "$ref": "#/$defs/key"
+              },
+              "key_separator": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kind": {
+                "$ref": "#/$defs/kind"
+              },
+              "locator": {
+                "type": "string"
+              },
+              "empty_message": {
+                "type": "string"
+              },
+              "records": {
+                "type": "string",
+                "description": "Dotted path to the array of records; empty for a top-level array."
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "format": {
+                "const": "html"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "format": true,
+              "empty_message": {
+                "type": "string"
+              },
+              "fields": {
+                "type": "object",
+                "additionalProperties": {
+                  "$ref": "#/$defs/field_option"
+                }
+              },
+              "required": {
+                "$ref": "#/$defs/names"
+              },
+              "jsonld": {
+                "type": "boolean",
+                "default": true
+              },
+              "item_kind": {
+                "type": "string",
+                "minLength": 1
+              },
+              "ref_kind": {
+                "type": "string",
+                "minLength": 1
+              },
+              "ref_fields": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "rank": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "published": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "categories": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "author": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "image": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "description": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              },
+              "key_field": {
+                "type": "string",
+                "minLength": 1
+              },
+              "valid_from_field": {
+                "type": "string",
+                "minLength": 1
+              },
+              "rows": {
+                "type": "string",
+                "minLength": 1,
+                "description": "page_table: CSS selector for one record (a table row or a repeated block)."
+              },
+              "header_cells": {
+                "type": "string",
+                "minLength": 1
+              },
+              "table_heading": {
+                "type": "string",
+                "minLength": 1,
+                "description": "page_table: CSS selector for headings (e.g. \"h1, h2\"); each row records the nearest one above its table as `table heading`, so a 'Revoked' or 'Expired' section stays visible."
+              },
+              "key": {
+                "$ref": "#/$defs/key"
+              },
+              "key_separator": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kind": {
+                "$ref": "#/$defs/kind"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "acquire": {
+            "properties": {
+              "collector": {
+                "const": "page_index"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "extract": {
+            "properties": {
+              "format": {
+                "const": "html"
+              }
+            },
+            "required": [
+              "item_kind",
+              "fields",
+              "key_field"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "acquire": {
+            "properties": {
+              "collector": {
+                "const": "page_table"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "extract": {
+            "properties": {
+              "format": {
+                "const": "html"
+              }
+            },
+            "required": [
+              "rows",
+              "key",
+              "kind"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "acquire": {
+            "properties": {
+              "collector": {
+                "const": "api"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "extract": {
+            "properties": {
+              "format": {
+                "const": "json"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "acquire": {
+            "properties": {
+              "collector": {
+                "const": "file"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "extract": {
+            "properties": {
+              "format": {
+                "enum": [
+                  "xml",
+                  "csv",
+                  "xlsx",
+                  "json",
+                  "pdf"
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "names": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "urls": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^https://"
+      },
+      "minItems": 1
+    },
+    "key": {
+      "oneOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1
+        }
+      ]
+    },
+    "kind": {
+      "description": "record_type: the record element's own name, a field's value, or a fixed value.",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "from_tag"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "from_tag": {
+              "const": true
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "field",
+            "allowed"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "field": {
+              "type": "string",
+              "minLength": 1
+            },
+            "allowed": {
+              "$ref": "#/$defs/names"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "value"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "value": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      ]
+    },
+    "field_spec": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "css": {
+          "type": "string",
+          "minLength": 1
+        },
+        "attr": {
+          "type": "string",
+          "minLength": 1
+        },
+        "jsonld": {
+          "type": "string",
+          "minLength": 1
+        },
+        "request": {
+          "const": "url"
+        },
+        "field": {
+          "type": "string",
+          "minLength": 1
+        },
+        "value": {
+          "type": "string"
+        },
+        "as": {
+          "enum": [
+            "text",
+            "paragraphs",
+            "url",
+            "utc_datetime",
+            "raw"
+          ]
+        },
+        "many": {
+          "type": "boolean"
+        },
+        "pattern": {
+          "type": "string",
+          "minLength": 1
+        },
+        "min_length": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "index": {
+          "type": "string",
+          "minLength": 1
+        },
+        "rsc": {
+          "const": "html"
+        },
+        "exclude": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cut_at": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reject": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "css"
+          ]
+        },
+        {
+          "required": [
+            "jsonld"
+          ]
+        },
+        {
+          "required": [
+            "request"
+          ]
+        },
+        {
+          "required": [
+            "field"
+          ]
+        },
+        {
+          "required": [
+            "value"
+          ]
+        },
+        {
+          "required": [
+            "index"
+          ]
+        },
+        {
+          "required": [
+            "rsc"
+          ]
+        }
+      ]
+    },
+    "field_option": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/field_spec"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/field_spec"
+          },
+          "minItems": 1
+        }
+      ]
+    },
+    "shape": {
+      "type": "object",
+      "description": "How an XML element becomes a native record. Children no rule names are kept as found.",
+      "additionalProperties": false,
+      "properties": {
+        "attributes": {
+          "type": "boolean",
+          "default": false
+        },
+        "keep_empty_items": {
+          "type": "boolean",
+          "default": false
+        },
+        "text": {
+          "$ref": "#/$defs/names"
+        },
+        "repeated": {
+          "$ref": "#/$defs/names"
+        },
+        "lists": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "sections": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": [
+              "path"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "path": {
+                "type": "string",
+                "pattern": "^[^/@]+(/[^/@]+)?$"
+              },
+              "shape": {
+                "$ref": "#/$defs/shape"
+              }
+            }
+          }
+        },
+        "copy": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^[^/@]+@[^/@]+$"
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,21 @@
+# Polite-traffic settings for every live request the crawler makes (src/screening_crawler/
+# traffic.py; docs/decisions/collectors-from-configuration.md, "Scheduling and traffic").
+#
+# Every source on the same website shares one queue and one pace. robots.txt is honoured for
+# every website (and its Crawl-delay, when larger than the pace below). A website that refuses or
+# fails repeatedly is paused and reported as not reachable.
+
+identity:
+  # Sent in every request's User-Agent so a website owner can reach us instead of blocking us:
+  # a URL or an email address. SCREENING_CRAWLER_CONTACT overrides it.
+  contact: null
+
+defaults:
+  min_interval_seconds: 5      # at most one request every 5 seconds per website
+  max_parallel_hosts: 4        # different websites may be fetched at the same time
+  pause_after_failures: 3      # consecutive refusals/failures before a website is paused
+  first_pause_minutes: 60      # then 1 hour, doubling each further failure...
+  max_pause_hours: 24          # ...up to one day
+
+# Per-website pace, only where a website needs something different from the default.
+hosts: {}

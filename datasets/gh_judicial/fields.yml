@@ -1,0 +1,100 @@
+version: gh-judicial-fields-v1
+# Every path a gh_judicial `occupancy` record emits, transcribed faithfully from the two
+# official judicial.gov.gh pages -- nothing padded with a value the source does not give. One
+# record_kind ("occupancy"); `roster_kind` distinguishes the three shapes:
+#   chief_justice_history  -- a row of the "List of Chief Justices" table (has year dates)
+#   supreme_court_bench    -- a current Justice of the Supreme Court (no dates published)
+#   current_chief_justice  -- the second record for whoever the bench page designates CJ
+# `valid_from`/`valid_to` are present only on the historical rows, so their coverage sits at
+# roughly (history rows / all records); bounds are wide and non-safety-critical accordingly.
+fields:
+  $.person_native_key:
+    expected_type: string
+    cardinality: {min: 1, max: 1}
+    required: true
+    disposition: retained
+    reason: >-
+      Stable publisher-native identity key for the office holder (one per distinct person
+      across both pages), the basis for screening-engine identity resolution. Derived
+      deterministically from the published name.
+    coverage: {min: 1.0, max: 1.0}
+    safety_critical: true
+  $.position_native_key:
+    expected_type: string
+    cardinality: {min: 1, max: 1}
+    required: true
+    disposition: retained
+    reason: >-
+      Stable key for this specific office-holding (SourceRecord.publisher_native_key), so a
+      re-crawl updates the same pep_positions row rather than inserting a duplicate. Unique
+      per record; a person with two concurrent roles (the sitting Chief Justice) has two.
+    coverage: {min: 1.0, max: 1.0}
+    safety_critical: true
+  $.published_name:
+    expected_type: string
+    cardinality: {min: 1, max: 1}
+    required: true
+    disposition: retained
+    reason: >-
+      The office holder's name as published, minus only a leading row number and a leading
+      courtesy honorific ("His Lordship"/"Her Ladyship"/"Justice"); suffixes ("Esq.", "Prof.")
+      kept verbatim. Never invented.
+    coverage: {min: 1.0, max: 1.0}
+    safety_critical: true
+  $.published_position:
+    expected_type: string
+    cardinality: {min: 1, max: 1}
+    required: true
+    disposition: retained
+    reason: >-
+      The office title, one of two fixed strings this connector assigns by which page/row the
+      record came from ("Chief Justice of the Republic of Ghana" / "Justice of the Supreme
+      Court of Ghana"). The pages themselves print only "Chief Justice" / "Justice".
+    coverage: {min: 1.0, max: 1.0}
+    safety_critical: true
+  $.institution:
+    expected_type: string
+    cardinality: {min: 1, max: 1}
+    required: true
+    disposition: retained
+    reason: The publishing authority, fixed as "Judiciary of Ghana" (judicial.gov.gh).
+    coverage: {min: 1.0, max: 1.0}
+  $.roster_kind:
+    expected_type: string
+    cardinality: {min: 1, max: 1}
+    required: true
+    disposition: retained
+    reason: >-
+      Which of the three record shapes this is (chief_justice_history / supreme_court_bench /
+      current_chief_justice) -- the engine normalizer branches on it to decide historical vs
+      source-asserted-current temporal state.
+    coverage: {min: 1.0, max: 1.0}
+  $.precision:
+    expected_type: string
+    cardinality: {min: 1, max: 1}
+    required: true
+    disposition: retained
+    reason: >-
+      Date precision for this record: "year" for the historical table (year ranges only),
+      "unknown" for the current bench (no dates published). Carried onto pep_positions.precision.
+    coverage: {min: 1.0, max: 1.0}
+  $.valid_from:
+    expected_type: string
+    cardinality: {min: 0, max: 1}
+    required: false
+    disposition: retained
+    reason: >-
+      Start year (as a 4-digit string) from the "List of Chief Justices" PERIOD column, e.g.
+      "1977". Absent for current-bench records -- the source publishes no start date there, and
+      one is never guessed.
+    coverage: {min: 0.2, max: 0.9}
+  $.valid_to:
+    expected_type: string
+    cardinality: {min: 0, max: 1}
+    required: false
+    disposition: retained
+    reason: >-
+      End year (4-digit string) from the PERIOD column, e.g. "1986". Absent for current-bench
+      records. The trailing history row's end year is whoever most recently left office; the
+      sitting Chief Justice is on the bench page with no dates, never in this column.
+    coverage: {min: 0.2, max: 0.9}

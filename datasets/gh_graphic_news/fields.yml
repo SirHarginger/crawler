@@ -1,0 +1,134 @@
+version: gh-graphic-news-fields-v1
+# What Graphic Online's news RSS feed + article pages assert, transcribed faithfully. Two record
+# kinds:
+#   NewsArticleRef -- a feed link only: {canonical_url, headline, discovery_rank}. Emitted on
+#     the bootstrap run (feed, no bodies) and for any feed article whose body this run did not
+#     fetch. The screening engine ignores this record_type.
+#   NewsArticle -- the full article: the shared media NewsArticle payload the engine consumes,
+#     the same shape as gh-myjoyonline-fields-v1 / gh-gna-news-fields-v1.
+#
+# No `modified_at`: Graphic's article pages carry no dateModified / article:modified_time (the
+# feed has none either) -- deliberately absent, not silently omitted (gh_gna_news has it, MyJoy
+# and Graphic do not). No `discovered_url` on NewsArticleRef (there is no separate discovered
+# URL for a feed link). `content_hash` is not a native field -- SourceRecord.content_sha256
+# already hashes the whole payload.
+fields:
+  $.canonical_url:
+    expected_type: string
+    cardinality: {min: 1, max: 1}
+    required: true
+    disposition: retained
+    reason: >-
+      The article's identity key (publisher_native_key) and the basis for cross-run
+      duplicate/change detection. From the feed <link> or the page's own <link rel="canonical">
+      (Graphic's is the clean `.html` form); scheme/host lowercased, tracking params and
+      fragment dropped, path kept -- see docs/media-source-graphic.md's "Canonical URL".
+    coverage: {min: 1.0, max: 1.0}
+    safety_critical: true
+  $.headline:
+    expected_type: string
+    cardinality: {min: 1, max: 1}
+    required: true
+    disposition: retained
+    reason: >-
+      Publisher-stated article title, verbatim. For a NewsArticleRef it is the feed <title>;
+      for a NewsArticle it is the feed <title> (falling back to the page <og:title>/<title>).
+    coverage: {min: 1.0, max: 1.0}
+  $.discovery_rank:
+    expected_type: integer
+    cardinality: {min: 1, max: 1}
+    required: true
+    disposition: retained
+    reason: >-
+      0-based position in the news RSS feed at fetch time (0 = most recent). Retained so the
+      next run fetches the newest article pages first without a live pre-fetch. Scheduling
+      metadata only -- the engine ignores it.
+    coverage: {min: 1.0, max: 1.0}
+  $.discovered_url:
+    expected_type: string
+    cardinality: {min: 1, max: 1}
+    required: true
+    disposition: retained
+    reason: The URL this connector actually requested for the article page, retained for provenance.
+    coverage: {min: 1.0, max: 1.0}
+    record_kinds: [NewsArticle]
+  $.source_native_id:
+    expected_type: string
+    cardinality: {min: 1, max: 1}
+    required: true
+    disposition: retained
+    reason: >-
+      Graphic exposes no numeric article id in the page HTML; the canonical URL is the stable
+      publisher-native identifier, retained here for provenance parity with the other sources.
+    coverage: {min: 1.0, max: 1.0}
+    record_kinds: [NewsArticle]
+  $.published_at:
+    expected_type: string
+    cardinality: {min: 1, max: 1}
+    required: true
+    disposition: retained
+    reason: >-
+      The feed item's <pubDate>, parsed from RFC 2822 to UTC ISO 8601 (falling back to the
+      article page's first <time datetime> when a page is re-parsed without its feed meta).
+      Never invented -- a page with no date is skipped.
+    coverage: {min: 1.0, max: 1.0}
+    record_kinds: [NewsArticle]
+  $.article_text:
+    expected_type: string
+    cardinality: {min: 1, max: 1}
+    required: true
+    disposition: retained
+    reason: >-
+      The page's `itemprop="articleBody"` container, HTML markup stripped to plain
+      paragraph-joined text (script/style/figure captions discarded, entities decoded) --
+      acquisition normalization only, never summarized or rewritten. See
+      docs/media-source-graphic.md's "Content normalization".
+    coverage: {min: 1.0, max: 1.0}
+    record_kinds: [NewsArticle]
+  $.language:
+    expected_type: string
+    cardinality: {min: 1, max: 1}
+    required: true
+    disposition: retained
+    reason: Graphic publishes in English; the feed/page carry no per-item language tag, so this is a constant "en".
+    coverage: {min: 1.0, max: 1.0}
+    record_kinds: [NewsArticle]
+  $.authors[]:
+    expected_type: string
+    cardinality: {min: 0, max: 5}
+    required: false
+    disposition: retained
+    reason: >-
+      The page's `itemprop="author"` byline (e.g. "Kester Aburam Korankye"). The generic
+      house byline "GraphicOnline" is dropped rather than stored as a person. Kept as a list
+      without inventing multi-author splitting.
+    coverage: {min: 0.0, max: 1.0}
+    record_kinds: [NewsArticle]
+  $.tags[]:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: >-
+      The feed item's <category> value(s) (e.g. "General News", "Politics"), verbatim, in
+      `tags[]` -- the field the engine's ingest_news_release reads.
+    coverage: {min: 0.0, max: 1.0}
+    record_kinds: [NewsArticle]
+  $.lead_image_url:
+    expected_type: string
+    cardinality: {min: 0, max: 1}
+    required: false
+    disposition: retained
+    reason: >-
+      The article page's <meta property="og:image"> URL. Metadata only, by deliberate scope
+      decision -- no image bytes are downloaded.
+    coverage: {min: 0.0, max: 1.0}
+    record_kinds: [NewsArticle]
+  $.image_urls[]:
+    expected_type: string
+    cardinality: {min: 0, max: 10}
+    required: false
+    disposition: retained
+    reason: Currently the single og:image URL; kept as a list for shape parity with the other media sources. Metadata only.
+    coverage: {min: 0.0, max: 1.0}
+    record_kinds: [NewsArticle]

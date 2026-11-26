@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 import screening_crawler.run as run_module
-from datasets.un_sc_consolidated.crawler import adapter as real_un_adapter
+from datasets.un_sc_consolidated.crawler import connector as real_un_connector
 from screening_crawler.locking import RunAlreadyInProgress, run_lock
 from screening_crawler.run import CrawlRunStore, exit_code_for, run_source
 
@@ -66,18 +66,18 @@ def un_source_server() -> Iterator[ThreadingHTTPServer]:
 
 
 @pytest.fixture
-def adapter_with_endpoint(un_source_server: ThreadingHTTPServer, monkeypatch: pytest.MonkeyPatch):
-    adapter = copy.copy(real_un_adapter)
-    adapter.metadata = dataclasses.replace(real_un_adapter.metadata, source_endpoint=_url(un_source_server))
-    monkeypatch.setattr(run_module, "load_adapter", lambda key: adapter)  # noqa: ARG005
-    return adapter
+def connector_with_endpoint(un_source_server: ThreadingHTTPServer, monkeypatch: pytest.MonkeyPatch):
+    connector = copy.copy(real_un_connector)
+    connector.metadata = dataclasses.replace(real_un_connector.metadata, base_url=_url(un_source_server))
+    monkeypatch.setattr(run_module, "load_connector", lambda key: connector)  # noqa: ARG005
+    return connector
 
 
 def _repo_root() -> Path:
     return Path(__file__).resolve().parents[1]
 
 
-def test_first_crawl_publishes_and_reaches_published_state(tmp_path: Path, adapter_with_endpoint) -> None:
+def test_first_crawl_publishes_and_reaches_published_state(tmp_path: Path, connector_with_endpoint) -> None:
     run_store = CrawlRunStore(tmp_path / "work" / "runs")
     run = run_source(
         "un_sc_consolidated",
@@ -98,7 +98,6 @@ def test_first_crawl_publishes_and_reaches_published_state(tmp_path: Path, adapt
         "FETCHING",
         "FETCHED",
         "PARSING",
-        "NORMALIZING",
         "VALIDATING",
         "DIFFING",
         "READY",
@@ -112,7 +111,7 @@ def test_first_crawl_publishes_and_reaches_published_state(tmp_path: Path, adapt
     assert sidecar["state"] == "PUBLISHED"
 
 
-def test_run_is_persisted_and_inspectable_via_the_store(tmp_path: Path, adapter_with_endpoint) -> None:
+def test_run_is_persisted_and_inspectable_via_the_store(tmp_path: Path, connector_with_endpoint) -> None:
     run_store = CrawlRunStore(tmp_path / "work" / "runs")
     run = run_source(
         "un_sc_consolidated",
@@ -128,12 +127,13 @@ def test_run_is_persisted_and_inspectable_via_the_store(tmp_path: Path, adapter_
     assert reloaded.to_dict() == run.to_dict()
     assert [r.run_id for r in run_store.list_runs("un_sc_consolidated")] == [run.run_id]
     assert run_store.last_successful("un_sc_consolidated").run_id == run.run_id
+    assert run_store.most_recent("un_sc_consolidated").run_id == run.run_id
 
 
 def test_second_crawl_with_matching_etag_is_unchanged(tmp_path: Path, un_source_server, monkeypatch) -> None:
-    adapter = copy.copy(real_un_adapter)
-    adapter.metadata = dataclasses.replace(real_un_adapter.metadata, source_endpoint=_url(un_source_server))
-    monkeypatch.setattr(run_module, "load_adapter", lambda key: adapter)  # noqa: ARG005
+    connector = copy.copy(real_un_connector)
+    connector.metadata = dataclasses.replace(real_un_connector.metadata, base_url=_url(un_source_server))
+    monkeypatch.setattr(run_module, "load_connector", lambda key: connector)  # noqa: ARG005
     run_store = CrawlRunStore(tmp_path / "work" / "runs")
     kwargs = dict(
         work=tmp_path / "work",
@@ -164,11 +164,11 @@ def test_catastrophic_shrink_is_quarantined_not_published(tmp_path: Path, monkey
     httpd = _serve(first_body, etag="etag-1")
     run_store = CrawlRunStore(tmp_path / "work" / "runs")
     try:
-        adapter = copy.copy(real_un_adapter)
-        adapter.metadata = dataclasses.replace(
-            real_un_adapter.metadata, source_endpoint=_url(httpd), anomaly_threshold=0.15
+        connector = copy.copy(real_un_connector)
+        connector.metadata = dataclasses.replace(
+            real_un_connector.metadata, base_url=_url(httpd), anomaly_threshold=0.15
         )
-        monkeypatch.setattr(run_module, "load_adapter", lambda key: adapter)  # noqa: ARG005
+        monkeypatch.setattr(run_module, "load_connector", lambda key: connector)  # noqa: ARG005
         first = run_source(
             "un_sc_consolidated",
             work=tmp_path / "work",
@@ -185,15 +185,15 @@ def test_catastrophic_shrink_is_quarantined_not_published(tmp_path: Path, monkey
         httpd._thread.join()  # type: ignore[attr-defined]
 
     # Second source: an XML document with zero records under both INDIVIDUALS and ENTITIES --
-    # the largest possible shrink from a real prior release (2 entities -> 0).
+    # the largest possible shrink from a real prior release (2 records -> 0).
     empty_body = b'<?xml version="1.0" encoding="UTF-8"?><CONSOLIDATED_LIST><INDIVIDUALS/><ENTITIES/></CONSOLIDATED_LIST>'
     httpd2 = _serve(empty_body, etag="etag-2")
     try:
-        adapter2 = copy.copy(real_un_adapter)
-        adapter2.metadata = dataclasses.replace(
-            real_un_adapter.metadata, source_endpoint=_url(httpd2), anomaly_threshold=0.15
+        connector2 = copy.copy(real_un_connector)
+        connector2.metadata = dataclasses.replace(
+            real_un_connector.metadata, base_url=_url(httpd2), anomaly_threshold=0.15
         )
-        monkeypatch.setattr(run_module, "load_adapter", lambda key: adapter2)  # noqa: ARG005
+        monkeypatch.setattr(run_module, "load_connector", lambda key: connector2)  # noqa: ARG005
         second = run_source(
             "un_sc_consolidated",
             work=tmp_path / "work",
@@ -208,14 +208,14 @@ def test_catastrophic_shrink_is_quarantined_not_published(tmp_path: Path, monkey
         httpd2.shutdown()
         httpd2._thread.join()  # type: ignore[attr-defined]
 
-    # A drop this severe (2 records -> 0) is actually caught by two independent gates: the
-    # pre-existing, cheaper source-record-volume check inside pipeline.process_snapshot (which
-    # this run engine now feeds `previous_source_record_count` from the prior release's own
-    # manifest) fires before this milestone's new release-level entity diff gate ever gets a
-    # chance to -- both map to "did not publish", which is what actually matters operationally
-    # (doc requirement: "must NOT automatically publish"), so either terminal state is a pass
-    # here. test_diff.py::test_statistical_gate_rejects_catastrophic_shrink exercises the new
-    # diff-level gate directly and in isolation, where it's the only thing that can fire.
+    # A drop this severe (2 records -> 0) is caught by two independent gates: the cheaper
+    # in-run source-record-volume check inside pipeline.process_snapshot (fed
+    # `previous_record_count` from the prior release's own manifest) fires before the
+    # release-level record-diff gate in record_diff.py ever gets a chance to -- both map to
+    # "did not publish" (doc requirement: "must NOT automatically publish"), so either terminal
+    # state is a pass here. test_record_diff.py::test_statistical_gate_rejects_catastrophic_shrink
+    # exercises the diff-level gate directly and in isolation, where it's the only thing that
+    # can fire.
     assert second.state in {"QUARANTINED", "VALIDATION_FAILED"}
     assert exit_code_for(second) in {3, 4}
     assert second.release_id is None
@@ -224,7 +224,7 @@ def test_catastrophic_shrink_is_quarantined_not_published(tmp_path: Path, monkey
     assert len(releases) == 1
 
 
-def test_duplicate_run_is_rejected_while_lock_is_held(tmp_path: Path, adapter_with_endpoint) -> None:
+def test_duplicate_run_is_rejected_while_lock_is_held(tmp_path: Path, connector_with_endpoint) -> None:
     lock_dir = tmp_path / "work" / "locks"
     with run_lock(lock_dir, "un_sc_consolidated"), pytest.raises(RunAlreadyInProgress):
         run_source(
@@ -240,10 +240,12 @@ def test_duplicate_run_is_rejected_while_lock_is_held(tmp_path: Path, adapter_wi
 
 
 def test_fetch_failure_is_a_terminal_state_not_an_exception(tmp_path: Path, monkeypatch) -> None:
-    adapter = copy.copy(real_un_adapter)
+    connector = copy.copy(real_un_connector)
     # Nothing listens on this port -- a real connection failure, not a mocked one.
-    adapter.metadata = dataclasses.replace(real_un_adapter.metadata, source_endpoint="http://127.0.0.1:1/consolidated.xml")
-    monkeypatch.setattr(run_module, "load_adapter", lambda key: adapter)  # noqa: ARG005
+    connector.metadata = dataclasses.replace(
+        real_un_connector.metadata, base_url="http://127.0.0.1:1/consolidated.xml"
+    )
+    monkeypatch.setattr(run_module, "load_connector", lambda key: connector)  # noqa: ARG005
     run = run_source(
         "un_sc_consolidated",
         work=tmp_path / "work",
@@ -267,3 +269,154 @@ def test_error_messages_are_sanitized_of_query_string_credentials() -> None:
     sanitized = sanitize_error(message)
     assert "SECRET123" not in sanitized
     assert "token=REDACTED" in sanitized
+
+
+# --- Gate 8C.1: content_hash unchanged-run remediation ------------------------------------------
+#
+# A `content_hash` source never sends a conditional request, so a byte-stable upstream always
+# answers 200 with the full body. Before Gate 8C.1 the second such run parsed + diffed to
+# "nothing changed" and then tried to build a Release whose content-derived id already existed
+# -- the immutable-release guard turned a healthy no-op into a spurious VALIDATION_FAILED. It
+# must reach the terminal UNCHANGED state instead, exactly like a real 304, with no second
+# Release and no duplicate RawRecords.
+
+from datasets.gh_citi_news.crawler import connector as real_citi_connector  # noqa: E402
+
+
+class _JsonFixtureHandler(_FixtureHandler):
+    content_type = "application/json; charset=UTF-8"
+
+    def do_GET(self) -> None:  # noqa: N802
+        self.send_response(200)
+        self.send_header("Content-Type", self.content_type)
+        self.send_header("Content-Length", str(len(self.body)))
+        self.end_headers()
+        self.wfile.write(self.body)
+
+
+def _serve_json(body: bytes) -> ThreadingHTTPServer:
+    handler = type("_BoundJsonFixtureHandler", (_JsonFixtureHandler,), {"body": body})
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    thread.start()
+    httpd._thread = thread  # type: ignore[attr-defined]
+    return httpd
+
+
+_CITI_FIXTURE = Path("tests/fixtures/gh_citi_news/synthetic_posts.json")
+
+
+@pytest.fixture
+def _citi_kwargs(tmp_path: Path):
+    return dict(
+        work=tmp_path / "work",
+        output=tmp_path / "out",
+        schemas=_repo_root() / "schemas",
+        repository_root=_repo_root(),
+        run_store=CrawlRunStore(tmp_path / "work" / "runs"),
+        timeout=5.0,
+        retries=1,
+    )
+
+
+def _wire_citi(httpd: ThreadingHTTPServer, monkeypatch) -> None:
+    url = f"http://{httpd.server_address[0]}:{httpd.server_address[1]}/wp-json/wp/v2/posts"
+    connector = copy.copy(real_citi_connector)
+    connector.metadata = dataclasses.replace(real_citi_connector.metadata, base_url=url)
+    monkeypatch.setattr("datasets.gh_citi_news.crawler.API_URL", url)
+    monkeypatch.setattr(run_module, "load_connector", lambda key: connector)  # noqa: ARG005
+
+
+def test_content_hash_identical_second_run_is_unchanged_not_validation_failed(
+    tmp_path: Path, monkeypatch, _citi_kwargs
+) -> None:
+    httpd = _serve_json(_CITI_FIXTURE.read_bytes())
+    try:
+        _wire_citi(httpd, monkeypatch)
+        first = run_source("gh_citi_news", **_citi_kwargs)
+        assert first.state == "PUBLISHED"
+        assert first.release_id is not None
+        assert first.records_produced and first.records_produced > 0
+
+        second = run_source("gh_citi_news", **_citi_kwargs)
+    finally:
+        httpd.shutdown()
+        httpd._thread.join()  # type: ignore[attr-defined]
+
+    # the defect this gate fixes: it used to be VALIDATION_FAILED via "immutable release
+    # already exists"
+    assert second.state == "UNCHANGED"
+    assert second.error_code is None
+    assert second.release_id is None
+    assert exit_code_for(second) == 0
+    assert second.healthy is True
+    # the prior release stays auditable from the unchanged run record
+    assert second.previous_release_id == first.release_id
+    # the diff was actually computed and came back empty
+    assert second.diff_summary["added"] == 0
+    assert second.diff_summary["removed"] == 0
+    assert second.diff_summary["amended"] == 0
+    assert second.diff_summary["unchanged"] == first.records_produced
+    assert "DIFFING" in [t.state for t in second.transitions]
+
+    # exactly one Release on disk -- no duplicate Release, no duplicate raw_records.ndjson
+    releases = [p for p in (tmp_path / "out").iterdir() if p.name != ".pointers"]
+    assert len(releases) == 1
+    assert releases[0].name == first.release_id
+    assert (tmp_path / "out" / ".pointers" / "gh_citi_news.json").is_file()
+
+
+def test_content_hash_changed_second_run_still_publishes(
+    tmp_path: Path, monkeypatch, _citi_kwargs
+) -> None:
+    posts = json.loads(_CITI_FIXTURE.read_text())
+    httpd = _serve_json(json.dumps(posts).encode())
+    try:
+        _wire_citi(httpd, monkeypatch)
+        first = run_source("gh_citi_news", **_citi_kwargs)
+        assert first.state == "PUBLISHED"
+
+        # a genuinely new post at the top of the window + one edited body
+        posts.insert(0, {
+            "id": 990001, "type": "post", "status": "publish",
+            "date_gmt": "2099-04-01T06:00:00", "modified_gmt": "2099-04-01T06:00:00",
+            "link": "https://www.citinewsroom.com/2099/04/a-new-synthetic-post/",
+            "title": {"rendered": "A new synthetic post"},
+            "content": {"rendered": posts[0]["content"]["rendered"]},
+            "_embedded": {"author": [{"name": "Ama Synthetic"}], "wp:term": []},
+        })
+        httpd.RequestHandlerClass.body = json.dumps(posts).encode()  # type: ignore[attr-defined]
+
+        second = run_source("gh_citi_news", **_citi_kwargs)
+    finally:
+        httpd.shutdown()
+        httpd._thread.join()  # type: ignore[attr-defined]
+
+    assert second.state == "PUBLISHED"
+    assert second.release_id is not None and second.release_id != first.release_id
+    assert second.diff_summary["added"] == 1
+    releases = sorted(p.name for p in (tmp_path / "out").iterdir() if p.name != ".pointers")
+    assert len(releases) == 2
+
+
+def test_content_hash_malformed_second_source_still_fails_safely(
+    tmp_path: Path, monkeypatch, _citi_kwargs
+) -> None:
+    httpd = _serve_json(_CITI_FIXTURE.read_bytes())
+    try:
+        _wire_citi(httpd, monkeypatch)
+        first = run_source("gh_citi_news", **_citi_kwargs)
+        assert first.state == "PUBLISHED"
+
+        httpd.RequestHandlerClass.body = b'{"code":"rest_no_route"}'  # not a JSON array
+        second = run_source("gh_citi_news", **_citi_kwargs)
+    finally:
+        httpd.shutdown()
+        httpd._thread.join()  # type: ignore[attr-defined]
+
+    # a malformed / zero-content source must never be laundered into a healthy UNCHANGED
+    assert second.state in {"VALIDATION_FAILED", "PARSE_FAILED", "QUARANTINED"}
+    assert second.healthy is False
+    assert second.release_id is None
+    releases = [p for p in (tmp_path / "out").iterdir() if p.name != ".pointers"]
+    assert len(releases) == 1  # the failed attempt never became a second Release

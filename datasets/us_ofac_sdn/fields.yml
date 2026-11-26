@@ -27,11 +27,18 @@ fields:
     expected_type: string
     cardinality: {min: 1, max: 1}
     required: true
-    known_values: [Individual, Entity]
+    known_values: [Individual, Entity, Vessel, Aircraft]
     disposition: retained
-    reason: Drives record kind and FtM schema selection; source-specific structure retained below the projection.
+    reason: Drives record kind and FtM schema selection; source-specific structure retained below the projection. Vessel/Aircraft added 2026-08-28, confirmed against the real live export.
     coverage: {min: 1.0, max: 1.0}
     safety_critical: true
+  $.title:
+    expected_type: string
+    cardinality: {min: 0, max: 1}
+    required: false
+    disposition: retained
+    reason: Honorific/role title (2026-08-28, confirmed against the real live export) has no safe general matching projection.
+    coverage: {min: 0.0, max: 1.0}
   $.remarks:
     expected_type: string
     cardinality: {min: 0, max: 1}
@@ -56,7 +63,10 @@ fields:
     coverage: {min: 0.0, max: 1.0}
   $.akaList[].type:
     expected_type: string
-    cardinality: {min: 0, max: 20}
+    # max was 20 (an unconfirmed guess) until 2026-08-28: the real live export's most heavily
+    # aliased entities carry up to 95 recorded akaList entries -- raised with headroom above the
+    # real observed maximum, not left at a value that quarantined a real, valid record.
+    cardinality: {min: 0, max: 150}
     required: false
     known_values: [a.k.a., f.k.a., n.k.a.]
     disposition: retained
@@ -65,7 +75,7 @@ fields:
     safety_critical: true
   $.akaList[].category:
     expected_type: string
-    cardinality: {min: 0, max: 20}
+    cardinality: {min: 0, max: 150}  # see $.akaList[].type's 2026-08-28 note (real max 95)
     required: false
     known_values: [strong, weak]
     disposition: retained
@@ -99,6 +109,20 @@ fields:
     required: false
     disposition: retained
     reason: Street-level address text has no safe general matching projection.
+    coverage: {min: 0.0, max: 1.0}
+  $.addressList[].address2:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Additional street-level address line (2026-08-28, confirmed against the real live export); same disposition as address1.
+    coverage: {min: 0.0, max: 1.0}
+  $.addressList[].address3:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Additional street-level address line (2026-08-28, confirmed against the real live export); same disposition as address1.
     coverage: {min: 0.0, max: 1.0}
   $.addressList[].city:
     expected_type: string
@@ -144,7 +168,10 @@ fields:
     coverage: {min: 0.0, max: 1.0}
   $.idList[].idNumber:
     expected_type: string
-    cardinality: {min: 0, max: 20}
+    # max was 20 (an unconfirmed guess) until 2026-08-28: the real live export's most heavily
+    # documented entities (e.g. multiple historical passport numbers on file) carry up to 137
+    # idList entries -- raised with headroom above the real observed maximum.
+    cardinality: {min: 0, max: 200}
     required: false
     disposition: retained
     reason: Strong identifier value is evidence-relevant but not yet mapped into the matching projection, pending calibration.
@@ -156,6 +183,20 @@ fields:
     required: false
     disposition: retained
     reason: Identifier issuing country is retained for evidence.
+    coverage: {min: 0.0, max: 1.0}
+  $.idList[].issueDate:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Identifier issue date (2026-08-28, confirmed against the real live export) is retained for evidence.
+    coverage: {min: 0.0, max: 1.0}
+  $.idList[].expirationDate:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Identifier expiration date (2026-08-28, confirmed against the real live export) is retained for evidence.
     coverage: {min: 0.0, max: 1.0}
   $.dateOfBirthList[].uid:
     expected_type: string
@@ -198,4 +239,96 @@ fields:
     required: false
     disposition: retained
     reason: Primary-entry qualifier is retained; its enumeration has not yet been confirmed against live content.
+    coverage: {min: 0.0, max: 1.0}
+  # citizenshipList -- a distinct real field from nationalityList (both exist in the live
+  # export), structurally identical. Added 2026-08-28, confirmed against the real live export.
+  $.citizenshipList[].uid:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Publisher-native citizenship record key is retained for evidence.
+    coverage: {min: 0.0, max: 1.0}
+  $.citizenshipList[].country:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: mapped
+    mapping_destination: nationality
+    coverage: {min: 0.0, max: 1.0}
+  $.citizenshipList[].mainEntry:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Primary-entry qualifier is retained; its enumeration has not yet been confirmed against live content.
+    coverage: {min: 0.0, max: 1.0}
+  # placeOfBirthList -- added 2026-08-28, confirmed against the real live export.
+  $.placeOfBirthList[].uid:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Publisher-native place-of-birth record key is retained for evidence.
+    coverage: {min: 0.0, max: 1.0}
+  $.placeOfBirthList[].placeOfBirth:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Free-text place of birth has no safe general matching projection.
+    coverage: {min: 0.0, max: 1.0}
+  $.placeOfBirthList[].mainEntry:
+    expected_type: string
+    cardinality: {min: 0, max: 20}
+    required: false
+    disposition: retained
+    reason: Primary-entry qualifier is retained; its enumeration has not yet been confirmed against live content.
+    coverage: {min: 0.0, max: 1.0}
+  # vesselInfo -- Vessel-only, one per sdnEntry (not a list). Added 2026-08-28: these are the
+  # complete, real set of child fields observed across all 1,540 Vessel entries in the current
+  # live SDN.XML export, not a guess. No FtM mapping decision is made at this layer (a vessel is
+  # not a Person/Organization; the engine's sanctions normalizer owns that decision) -- every
+  # field is retained for the engine to interpret.
+  $.vesselInfo.callSign:
+    expected_type: string
+    cardinality: {min: 0, max: 1}
+    required: false
+    disposition: retained
+    reason: Vessel radio call sign is evidence-relevant but has no Person/Organization FtM mapping at this layer.
+    coverage: {min: 0.0, max: 1.0}
+  $.vesselInfo.vesselType:
+    expected_type: string
+    cardinality: {min: 0, max: 1}
+    required: false
+    disposition: retained
+    reason: Vessel type (e.g. Tug, Cargo) is retained; its full enumeration has not yet been confirmed against live content.
+    coverage: {min: 0.0, max: 1.0}
+  $.vesselInfo.vesselFlag:
+    expected_type: string
+    cardinality: {min: 0, max: 1}
+    required: false
+    disposition: retained
+    reason: Flag state is evidence-relevant but has no Person/Organization FtM mapping at this layer.
+    coverage: {min: 0.0, max: 1.0}
+  $.vesselInfo.vesselOwner:
+    expected_type: string
+    cardinality: {min: 0, max: 1}
+    required: false
+    disposition: retained
+    reason: Owner is a free-text publisher field, not yet mapped into any matching projection.
+    coverage: {min: 0.0, max: 1.0}
+  $.vesselInfo.tonnage:
+    expected_type: string
+    cardinality: {min: 0, max: 1}
+    required: false
+    disposition: retained
+    reason: Tonnage is evidence-relevant but has no Person/Organization FtM mapping at this layer.
+    coverage: {min: 0.0, max: 1.0}
+  $.vesselInfo.grossRegisteredTonnage:
+    expected_type: string
+    cardinality: {min: 0, max: 1}
+    required: false
+    disposition: retained
+    reason: Gross registered tonnage is evidence-relevant but has no Person/Organization FtM mapping at this layer.
     coverage: {min: 0.0, max: 1.0}

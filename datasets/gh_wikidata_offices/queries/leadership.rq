@@ -1,0 +1,10 @@
+SELECT DISTINCT ?person ?statement ?org ?role ?start ?startPrecision ?end ?endPrecision WHERE {
+  ?org wdt:P17 wd:Q117.
+  VALUES (?prop ?ps ?role) {
+    (p:P169 ps:P169 "chief_executive") (p:P488 ps:P488 "chairperson")
+    (p:P3320 ps:P3320 "board_member") (p:P1037 ps:P1037 "director")
+  }
+  ?org ?prop ?statement. ?statement ?ps ?person. ?person wdt:P31 wd:Q5.
+  OPTIONAL { ?statement pqv:P580 ?sv. ?sv wikibase:timeValue ?start; wikibase:timePrecision ?startPrecision }
+  OPTIONAL { ?statement pqv:P582 ?ev. ?ev wikibase:timeValue ?end; wikibase:timePrecision ?endPrecision }
+}

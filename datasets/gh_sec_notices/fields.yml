@@ -1,0 +1,102 @@
+# Field inventory for gh_sec_notices (docs/field-inventory.md). Drafted on 2026-11-01 from a live
+# collection by tools/draft_fields.py and reviewed path by path: every field is kept exactly as
+# published (`retained`); none is mapped by screening-engine yet. Owner/compliance review of the
+# legal meaning of these fields is still to come.
+version: gh_sec_notices-fields-v1
+fields:
+  $.body:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 2
+    required: false
+    disposition: retained
+    reason: Kept as published by the configured collector; not yet mapped by the engine (draft, review
+      before use).
+    coverage:
+      min: 0.0
+      max: 1.0
+  $.categories[]:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 4
+    required: false
+    disposition: retained
+    reason: Kept as published by the configured collector; not yet mapped by the engine (draft, review
+      before use).
+    coverage:
+      min: 0.0
+      max: 1.0
+  $.documents[]:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 2
+    required: false
+    disposition: retained
+    reason: Kept as published by the configured collector; not yet mapped by the engine (draft, review
+      before use).
+    coverage:
+      min: 0.0
+      max: 1.0
+  $.published_at:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 2
+    required: false
+    disposition: retained
+    reason: Kept as published by the configured collector; not yet mapped by the engine (draft, review
+      before use).
+    coverage:
+      min: 0.0
+      max: 1.0
+  $.rank:
+    expected_type: integer
+    cardinality:
+      min: 0
+      max: 2
+    required: false
+    disposition: retained
+    reason: Kept as published by the configured collector; not yet mapped by the engine (draft, review
+      before use).
+    coverage:
+      min: 0.0
+      max: 1.0
+  $.summary:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 2
+    required: false
+    disposition: retained
+    reason: Kept as published by the configured collector; not yet mapped by the engine (draft, review
+      before use).
+    coverage:
+      min: 0.0
+      max: 1.0
+  $.title:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 2
+    required: false
+    disposition: retained
+    reason: Kept as published by the configured collector; not yet mapped by the engine (draft, review
+      before use).
+    coverage:
+      min: 0.0
+      max: 1.0
+  $.url:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 2
+    required: false
+    disposition: retained
+    reason: Kept as published by the configured collector; not yet mapped by the engine (draft, review
+      before use).
+    coverage:
+      min: 0.0
+      max: 1.0
