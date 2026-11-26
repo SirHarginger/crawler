@@ -1,12 +1,11 @@
 # Source collection plan
 
 Every crawler decision taken from 2026-11-10 to 2026-11-26, and the crawler work that follows from
-them, in one place. The engine-side plans are
-[screening-engine/docs/entity-resolution-implementation-plan.md](../../screening-engine/docs/entity-resolution-implementation-plan.md)
-and [screening-engine/docs/decisions/complete-profile-data.md](../../screening-engine/docs/decisions/complete-profile-data.md).
+them, in one place. The engine-side plans, including the hosting details, are in the (private) screening-engine
+repository: `docs/data-platform-implementation-plan.md`, `docs/entity-resolution-implementation-plan.md`
+and `docs/decisions/complete-profile-data.md`.
 Each group of work starts only when the owner says go, and stops for review when it is done.
-**The delivery order, in phases, is
-[screening-engine/docs/data-platform-implementation-plan.md](../../screening-engine/docs/data-platform-implementation-plan.md)**:
+**The delivery order, in phases, is screening-engine's `docs/data-platform-implementation-plan.md`**:
 fields we already fetch in phase 5, sanctions parsing in phase 6, stated relationships in phase 8,
 new sources in phase 9, the server crawl in phase 10.
 
@@ -16,14 +15,14 @@ new sources in phase 9, the server crawl in phase 10.
 
 | # | Decision | Who, when |
 |---|---|---|
-| 1 | **The development database is not moved to the server.** The pipeline is fixed first, then every source is crawled once from empty on the server (192.168.200.35), and from then on each source runs on its own schedule (`crawl-due`) | Owner, 2026-11-26 |
+| 1 | **The development database is not moved to the server.** The pipeline is fixed first, then every source is crawled once from empty on the hosting server, and from then on each source runs on its own schedule (`crawl-due`) | Owner, 2026-11-26 |
 | 2 | **Capture every field a source publishes**, or skip it on purpose with the reason written in `fields.yml`. The profile template's fields (name parts, aliases, titles, relatives, business roles, assets, documents, structured addresses) decide what to look for | Owner, 2026-11-15 and 2026-11-26 |
 | 3 | **Raw bytes are always kept.** A better parser re-reads the stored artifacts and never fetches again, so the server crawl does not wait for every parser to be perfect | Architecture, confirmed 2026-11-26 |
 | 4 | **The boundary is unchanged.** The crawler records what was published. Normalizing (countries, dates, names), identity, classes and spelling variants belong to the engine. The empty Ghana spelling table `datasets/gh_name_library/orthography_variants.yml` moves to the engine as `config/ghana_name_variants.yml` | Architecture, 2026-11-26 |
 | 5 | **Sanctions formats.** UN: keep the XML. EU: keep XML 1.1, rebuild the parser so nested elements are kept. OFAC: move SDN and Consolidated to the enhanced XML, run beside the legacy file until each record matches. UK: the FCDO UK Sanctions List (the OFSI list closed on 28 Jan 2026); add the ship identification number field | Audit 2026-11-26; **on hold by the owner** |
 | 6 | **Relationships a list states are captured as data:** OFAC "Linked To" and its enhanced-XML relationships, UK parent companies and subsidiaries | Audit 2026-11-26 |
 | 7 | **News discovery uses several sources, never GDELT alone.** GDELT is a discovery index, mirrored locally as a Ghana-first slice of its 15-minute files. The publisher's own page is always the evidence. No customer name is ever sent to GDELT | Owner, 2026-11-10 |
-| 8 | **ORC bulk company and beneficial-ownership data is on hold** until the owner asks their boss whether to approach ORC | Owner, 2026-11-26 |
+| 8 | **ORC bulk company and beneficial-ownership data is on hold** (owner decision pending) | Owner, 2026-11-26 |
 | 9 | **What a website refuses is not crawled:** GhaLII and the Gazette archives (robots), the GSE site (robots block our client), Parliament's historical repository (bans automated clients), Judicial Service e-Judgment (login). The alternatives (buy Gazette copies, ask the Judicial Service, read GSE issuers' own sites) are owner decisions | Project precedent, 2026-11-26 |
 | 10 | **Never sources of identity:** social media, face recognition. **Not public:** the contents of Act 550 asset declarations. **Leads only, after legal review:** funeral announcements, ICIJ Offshore Leaks | AGENTS.md; owner, 2026-11-26 |
 | 11 | **Every new source follows the `add-crawler-source` skill:** a source card first, the URL verified on the publisher's own site, a `traffic.yml` pace, tests from safe fixtures, a reviewed field inventory | 2026-11-26 |
@@ -88,8 +87,8 @@ issuers' annual reports from each issuer's own site.
 
 ### Server first crawl
 
-- The crawler runs as the `crawler` service of the `risk360` Compose project on 192.168.200.35,
-  the only service with internet access.
+- The crawler runs as the `crawler` service of the `risk360` Compose project on the hosting
+  server, the only service with internet access.
 - Every enabled source is crawled once from empty; the engine imports each release.
 - `traffic.yml` needs a contact (`identity.contact`, now `null`) before the server crawls, so a
   website owner can reach us instead of blocking us. **Owner to supply.**
