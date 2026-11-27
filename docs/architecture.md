@@ -155,6 +155,28 @@ by its presence or absence. `screening-engine`'s ingestion API records `crawl_ru
 (`RawRecord.crawl_run_id`) per record it accepts, so provenance survives the boundary through the
 contract, not by trusting this sidecar file's contents outright.
 
+## Operational status
+
+Every run records its own traffic (`metering.py`, on the run record as `traffic`): requests,
+bytes in and out at the HTTP layer, response codes by class, failed attempts, and the time spent
+waiting for a website's turn and for its answers, per website. After every `crawl-due` or
+`crawl` pass the crawler writes `<work>/status.json` (`crawler_status.py`; `screening-crawler
+status` prints it): when it was written, each source's last run, failure streak and whether it is
+due, the websites the sources use with their pause and robots.txt state, and the last day's
+traffic. The screening engine's importer shares the work folder and forwards the file and the
+run records to the engine's admin area; the crawler itself never calls the engine.
+
+## Retention
+
+`screening-crawler prune` (`retention.py`; a dry run without `--apply`) keeps the disk to what is
+needed. A release is removed once every source it carries has a pointer to a newer release
+published at least an hour earlier: the current release of each source always stays (the next
+run diffs against it and the importer imports it), and a release just published, before its
+pointer is written, is newer and never touched. Downloaded originals in `<work>/capture_store`
+older than the retention period (90 days by default) are removed unless a kept release names
+them: its artifacts, and the media images its records point at, which the next release copies
+from the store. Staging folders and unreadable releases are left alone.
+
 ## Scaling properties
 
 Parsers receive artifacts independently and can use streaming APIs. Local storage hashes and

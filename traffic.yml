@@ -18,4 +18,9 @@ defaults:
   max_pause_hours: 24          # ...up to one day
 
 # Per-website pace, only where a website needs something different from the default.
-hosts: {}
+hosts:
+  # QLever's public Wikidata endpoint is a shared research service, and gh_wikidata_offices sends
+  # it nine heavy queries once a week: at the default pace it answered 429 Too Many Requests
+  # (2026-11-26). One query a minute keeps the weekly run under ten minutes.
+  qlever.dev:
+    min_interval_seconds: 60

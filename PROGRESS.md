@@ -897,3 +897,35 @@ so parsers re-read instead of re-fetching, the unchanged boundary (normalizing a
 variants are engine work), the sanctions formats (on hold), stated relationships, GDELT as
 discovery only, ORC on hold, refused websites not crawled, the source-adding skill, descriptive
 names. The work is ordered there with descriptive dataset keys.
+
+### 2026-11-26: Wikidata biography queries; field inventory corrections
+
+- `gh_wikidata_offices`: `biography_education` and `biography_facts` queries (education with the
+  degree, occupation, place of birth, awards, memberships, party), the kinship (P1039) on
+  relatives and relatives with no English label. Parser `gh-wikidata-offices-2026-11-26`. Checked
+  live: 3,152 and 7,675 statements, 8 s and 31 s.
+- `fields.yml`: UN `NAME_ORIGINAL_SCRIPT` retained (not mapped); EU `designationDate` populated.
+- 406 tests pass; public-repo check clean.
+
+### 2026-11-26 (later): live run; QLever pace
+
+- Live `crawl-due` (via the engine's sync): the five sanctions lists, EOCO, SEC, police and six
+  news sites published or unchanged. One publisher answered 502 three times and was paused for
+  an hour, as designed.
+- A manual `gh_wikidata_offices` run met 429 from QLever and was paused. `traffic.yml` now paces
+  `qlever.dev` at one query a minute.
+
+### 2026-11-27: run traffic and the status snapshot
+
+- `metering.py`: each run records its requests, bytes in and out, response codes, failed attempts
+  and waiting and fetching time, per website (`CrawlRun.traffic`).
+- `crawler_status.py`: `<work>/status.json` after every `crawl-due` and `crawl`; `screening-crawler
+  status` prints it. The engine's importer forwards it to the admin area.
+- 408 tests pass; public-repo check clean.
+
+### 2026-11-27 (later): retention
+
+- `retention.py` and `screening-crawler prune`: superseded releases (after an hour, so an
+  importer still reading one is not cut off) and downloaded originals past 90 days that no kept
+  release names. Documented in docs/architecture.md, "Retention".
+- 411 tests pass.

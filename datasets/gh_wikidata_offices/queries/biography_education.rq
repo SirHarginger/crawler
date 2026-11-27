@@ -1,0 +1,16 @@
+SELECT DISTINCT ?person ?statement ?relation ?target ?targetName ?targetKind ?detail ?start ?startPrecision ?end ?endPrecision WHERE {
+  {
+    SELECT DISTINCT ?person WHERE {
+      { ?person wdt:P31 wd:Q5; wdt:P39 ?position. { ?position wdt:P17 wd:Q117 } UNION { ?position wdt:P1001 wd:Q117 } }
+      UNION { ?person wdt:P31 wd:Q5; wdt:P27 wd:Q117; wdt:P39 ?anyPosition }
+      UNION { ?org wdt:P17 wd:Q117; wdt:P169|wdt:P488|wdt:P3320|wdt:P1037 ?person. ?person wdt:P31 wd:Q5 }
+    }
+  }
+  ?person p:P69 ?statement. ?statement ps:P69 ?target.
+  BIND("educated_at" AS ?relation)
+  BIND("organization" AS ?targetKind)
+  ?target rdfs:label ?targetName FILTER(LANG(?targetName) = "en")
+  OPTIONAL { ?statement pq:P512 ?degree. ?degree rdfs:label ?detail FILTER(LANG(?detail) = "en") }
+  OPTIONAL { ?statement pqv:P580 ?sv. ?sv wikibase:timeValue ?start; wikibase:timePrecision ?startPrecision }
+  OPTIONAL { ?statement pqv:P582 ?ev. ?ev wikibase:timeValue ?end; wikibase:timePrecision ?endPrecision }
+}

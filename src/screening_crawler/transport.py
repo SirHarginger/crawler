@@ -26,8 +26,9 @@ from typing import Any
 from . import __version__
 from .acquisition import FetchRequest, FetchResponse
 from .errors import FetchError, NameNotResolved
+from .metering import TrafficMeter, headers_size, request_size
 from .model import RedirectHop
-from .traffic import HostGate, is_name_failure
+from .traffic import HostGate, host_of, is_name_failure
 
 _TRANSIENT_STATUSES = frozenset({429, 500, 502, 503, 504})
 
@@ -101,6 +102,8 @@ class HttpFetchTransport:
     # (docs/decisions/collectors-from-configuration.md). Every attempt passes through it; a
     # paused or disallowed website raises a FetchError subclass, which is never retried here.
     gate: HostGate | None = None
+    # metering.TrafficMeter: this run's requests, bytes and waiting time, for the operator.
+    meter: TrafficMeter | None = None
 
     def fetch(self, request: FetchRequest) -> FetchResponse:
         if self.jitter_seconds > 0:
@@ -108,17 +111,36 @@ class HttpFetchTransport:
         last_error: Exception | None = None
         for attempt in range(1, self.max_retries + 1):
             if self.gate is not None:
-                self.gate.before_request(request.url)
+                waited = time.monotonic()
+                try:
+                    self.gate.before_request(request.url)
+                finally:
+                    if self.meter is not None:
+                        self.meter.waiting_seconds += time.monotonic() - waited
+            started = time.monotonic()
             try:
-                return self._attempt(request)
+                response = self._attempt(request)
             except _TransientFetchFailure as exc:
+                self._timed(started)
                 last_error = exc
+                if self.meter is not None:
+                    self.meter.failed()
                 if attempt == self.max_retries:
                     break
                 self.sleep(self.backoff_seconds * (2 ** (attempt - 1)))
+                continue
+            except Exception:
+                self._timed(started)
+                raise
+            self._timed(started)
+            return response
         raise FetchError(
             f"failed to fetch {request.url} after {self.max_retries} attempt(s): {last_error}"
         ) from last_error
+
+    def _timed(self, started: float) -> None:
+        if self.meter is not None:
+            self.meter.fetching_seconds += time.monotonic() - started
 
     def _attempt(self, request: FetchRequest) -> FetchResponse:
         redirect_handler = _RecordingRedirectHandler()
@@ -126,9 +148,14 @@ class HttpFetchTransport:
         user_agent = self.gate.user_agent if self.gate is not None else self.user_agent
         headers = {"User-Agent": user_agent, **request.headers}
         req = urllib.request.Request(request.url, headers=headers, method="GET")
+        host = host_of(request.url)
+        if self.meter is not None:
+            self.meter.sent(host, request_size("GET", request.url, headers))
         try:
             response = opener.open(req, timeout=self.timeout)
         except urllib.error.HTTPError as exc:
+            if self.meter is not None:
+                self.meter.received(host, exc.code, headers_size(dict((exc.headers or {}).items())))
             if self.gate is not None:
                 self.gate.after_response(request.url, exc.code, dict((exc.headers or {}).items()))
             if exc.code in _TRANSIENT_STATUSES:
@@ -148,6 +175,8 @@ class HttpFetchTransport:
             status = response.status
             body = self._read_bounded(response, request.url)
             response_headers = dict(response.headers.items())
+        if self.meter is not None:
+            self.meter.received(host, status, headers_size(response_headers) + len(body))
         if self.gate is not None:
             self.gate.after_response(request.url, status, response_headers)
 

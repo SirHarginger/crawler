@@ -33,6 +33,7 @@ from .canonical import canonical_json_bytes
 from .connectors import Connector, load_connector
 from .errors import FetchError, QuarantineRequired
 from .locking import run_lock
+from .metering import TrafficMeter
 from .model import CompletenessEvidence, CompletenessKind
 from .pipeline import process_snapshot
 from .record_diff import CatastrophicChangeDetected, diff_raw_records, evaluate_statistical_gate
@@ -150,6 +151,8 @@ class CrawlRun:
     parser_version: str | None = None
     error_code: str | None = None
     error_message: str | None = None
+    # metering.TrafficMeter.to_dict(): requests, bytes in and out, response codes, waiting time.
+    traffic: dict[str, Any] | None = None
 
     @property
     def state(self) -> RunState:
@@ -191,6 +194,7 @@ class CrawlRun:
             "parser_version": self.parser_version,
             "error_code": self.error_code,
             "error_message": self.error_message,
+            "traffic": self.traffic,
         }
 
     @classmethod
@@ -219,6 +223,7 @@ class CrawlRun:
             parser_version=data.get("parser_version"),
             error_code=data.get("error_code"),
             error_message=data.get("error_message"),
+            traffic=data.get("traffic"),
         )
         run.transitions = [RunTransition.from_dict(t) for t in data.get("transitions", [])]
         return run
@@ -430,11 +435,13 @@ def _run_pipeline(
         if previous_run and previous_run.last_modified:
             conditional_headers["If-Modified-Since"] = previous_run.last_modified
 
+    meter = TrafficMeter()
     transport = HttpFetchTransport(
         timeout=timeout,
         max_retries=retries,
         jitter_seconds=metadata.request_pacing_seconds,
         gate=gate,
+        meter=meter,
     )
     responses: list[FetchResponse] = []
     skipped_optional: list[str] = []
@@ -459,6 +466,7 @@ def _run_pipeline(
                     raise
                 skipped_optional.append(request.url)
     except FetchError as exc:
+        run.traffic = meter.to_dict()
         run.transition("FETCH_FAILED", detail=sanitize_error(str(exc)), now=clock())
         # FETCH_FAILED, or why the website was not asked at all: HOST_PAUSED,
         # ROBOTS_DISALLOWED, ROBOTS_UNREACHABLE (errors.py; traffic.py).
@@ -468,6 +476,7 @@ def _run_pipeline(
         run_store.save(run)
         return run
 
+    run.traffic = meter.to_dict()
     response = responses[0]
     run.http_status = response.status
     run.etag = response.headers.get("etag") or response.headers.get("ETag")

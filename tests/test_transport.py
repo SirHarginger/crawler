@@ -147,3 +147,19 @@ def test_response_over_byte_cap_is_rejected(server: _Server) -> None:
     transport = HttpFetchTransport(max_retries=1, max_response_bytes=4)
     with pytest.raises(FetchError):
         transport.fetch(FetchRequest(url=_url(server, "/ok"), headers={}))
+
+
+def test_the_meter_counts_requests_bytes_and_retries(server: _Server) -> None:
+    from screening_crawler.metering import TrafficMeter
+
+    meter = TrafficMeter()
+    transport = HttpFetchTransport(max_retries=5, backoff_seconds=0, sleep=lambda _seconds: None,
+                                   meter=meter)
+    transport.fetch(FetchRequest(url=_url(server, "/flaky"), headers={}))
+    counted = meter.to_dict()
+    assert counted["requests"] == 3  # two 503 answers, then the body
+    assert counted["failed_attempts"] == 2
+    assert counted["status_classes"] == {"2xx": 1, "5xx": 2}
+    assert counted["bytes_in"] > len(b"<RECOVERED/>")  # the body and every response's headers
+    assert counted["bytes_out"] > 0
+    assert counted["hosts"]["127.0.0.1"]["requests"] == 3  # counted per website, as paced

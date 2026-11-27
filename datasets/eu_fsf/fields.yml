@@ -255,7 +255,7 @@ fields:
     cardinality: {min: 0, max: 1}
     required: false
     disposition: retained
-    reason: Top-level per-entity designation date; observed empty on every sampled record so far, but retained for evidence should the publisher populate it.
+    reason: "Top-level per-entity designation date, populated on most records (11,352 of 12,503 on 2026-11-26). Retained verbatim; the engine reads the listing date from the regulation's publication date."
     coverage: {min: 0.0, max: 1.0}
   $.designationDetails:
     expected_type: string

@@ -15,6 +15,7 @@ from typing import Any
 from . import __version__
 from .acquisition import Acquirer, FetchRequest, FetchResponse, SnapshotAssembler
 from .connectors import Connector, SourceConfig, load_connector
+from .crawler_status import build_status, write_status
 from .locking import RunAlreadyInProgress
 from .model import CompletenessEvidence, CompletenessKind, DistributionRestriction
 from .pep import PepConnector, load_pep_connector
@@ -365,6 +366,7 @@ def _crawl(args: argparse.Namespace) -> int:
         results.append(result)
         exit_codes.append(code)
     print(json.dumps(results if args.all else results[0], sort_keys=True, indent=2 if args.all else None))
+    _refresh_status(args.work)
     if not exit_codes:
         return 0
     # --all: report the single worst outcome as the process exit code (a scheduler wrapper
@@ -466,6 +468,7 @@ def _crawl_due(args: argparse.Namespace) -> int:
     results = [result for _, result, _ in outcomes]
     exit_codes = [code for _, _, code in outcomes]
     print(json.dumps({"due_count": len(due), "results": results}, sort_keys=True, indent=2))
+    _refresh_status(args.work)  # also after a pass where nothing was due: the crawler is alive
     return max(exit_codes) if exit_codes else 0
 
 
@@ -494,6 +497,32 @@ def _crawl_plan(args: argparse.Namespace) -> int:
         )
     print(json.dumps({"ghana_time": now.astimezone(UTC).strftime("%Y-%m-%d %H:%M"), "sources": rows},
                      indent=2))
+    return 0
+
+
+def _refresh_status(work: Path) -> dict[str, Any]:
+    """Writes `<work>/status.json` (crawler_status.py) for the screening engine's admin area."""
+    root = _repository_root()
+    sources = [SourceConfig.from_path(root / "datasets" / key / "metadata.yml")
+               for key in _iter_machine_dataset_keys(root)]
+    status = build_status(sources, CrawlRunStore(work / "runs"), HostGate(work / "hosts"))
+    write_status(work, status)
+    return status
+
+
+def _status(args: argparse.Namespace) -> int:
+    """The crawler's state at a glance; also written to <work>/status.json after every pass."""
+    print(json.dumps(_refresh_status(args.work), indent=2, sort_keys=True))
+    return 0
+
+
+def _prune(args: argparse.Namespace) -> int:
+    """Superseded releases and old downloaded originals (retention.py); a dry run by default."""
+    from .retention import prune
+
+    result = prune(args.work, args.output, keep_originals_days=args.keep_originals_days,
+                   apply=args.apply)
+    print(json.dumps({"applied": args.apply, **result.to_dict()}, indent=2, sort_keys=True))
     return 0
 
 
@@ -771,6 +800,22 @@ def build_parser() -> argparse.ArgumentParser:
     plan.add_argument("--work", type=Path, required=True)
     plan.add_argument("--at", default=None, help="ISO time to plan for instead of now")
     plan.set_defaults(handler=_crawl_plan)
+
+    status = commands.add_parser(
+        "status", help="the crawler at a glance: each source's last run and each website's state"
+    )
+    status.add_argument("--work", type=Path, required=True)
+    status.set_defaults(handler=_status)
+
+    prune = commands.add_parser(
+        "prune",
+        help="remove superseded releases and old downloaded originals (a dry run without --apply)",
+    )
+    prune.add_argument("--work", type=Path, required=True)
+    prune.add_argument("--output", type=Path, required=True)
+    prune.add_argument("--keep-originals-days", type=int, default=90)
+    prune.add_argument("--apply", action="store_true")
+    prune.set_defaults(handler=_prune)
 
     traffic = commands.add_parser(
         "traffic-status", help="per website: paused, failures, robots.txt; and our User-Agent"

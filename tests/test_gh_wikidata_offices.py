@@ -70,10 +70,23 @@ RELATIONS = [
      "target": _uri(E + "Q20"), "targetName": _lit("Example Bank"), "targetKind": _lit("organization")},
     {"person": _uri(E + "Q2"), "statement": _uri(E + "statement/Q2-t"), "relation": _lit("honorific"),
      "target": _uri(E + "Q30"), "targetName": _lit("Nana"), "targetKind": _lit("title")},
+    # A relative with the kind of kinship the statement states.
+    {"person": _uri(E + "Q1"), "statement": _uri(E + "statement/Q1-r"), "relation": _lit("relative"),
+     "target": _uri(E + "Q4"), "targetName": _lit("Yaw Example"), "targetKind": _lit("person"),
+     "detail": _lit("cousin")},
+    # Biography: education with its degree, an occupation and a place of birth.
+    {"person": _uri(E + "Q1"), "statement": _uri(E + "statement/Q1-d"), "relation": _lit("educated_at"),
+     "target": _uri(E + "Q40"), "targetName": _lit("Example University"), "targetKind": _lit("organization"),
+     "detail": _lit("Bachelor of Laws"), "end": _lit("1985-01-01T00:00:00Z"), "endPrecision": _lit("9")},
+    {"person": _uri(E + "Q1"), "statement": _uri(E + "statement/Q1-o"), "relation": _lit("occupation"),
+     "target": _uri(E + "Q41"), "targetName": _lit("lawyer"), "targetKind": _lit("occupation")},
+    {"person": _uri(E + "Q1"), "statement": _uri(E + "statement/Q1-b"), "relation": _lit("place_of_birth"),
+     "target": _uri(E + "Q42"), "targetName": _lit("Exampletown"), "targetKind": _lit("place")},
 ]
 
 
-_RELATIONS_IN = {"P22": {"spouse"}, "P108": {"employer"}, "P511": {"honorific"}}
+_RELATIONS_IN = {"P22": {"spouse", "relative"}, "P108": {"employer"}, "P511": {"honorific"},
+                 "P69": {"educated_at"}, "P106": {"occupation", "place_of_birth"}}
 
 
 def _relation_query(query: str) -> str:
@@ -174,7 +187,7 @@ def test_holdings_keep_published_precision_and_one_record_per_statement() -> Non
 
 def test_relations_keep_each_statement_once_with_the_other_party_s_own_id() -> None:
     records = wd.parse_relations([{k: v["value"] for k, v in row.items()} for row in RELATIONS], "a1")
-    assert [r.record_kind for r in records] == ["relation"] * 3
+    assert [r.record_kind for r in records] == ["relation"] * 7
     spouse = records[0].native
     assert spouse == {
         "statement_id": "Q1-s", "subject_qid": "Q1", "relation": "spouse", "target_qid": "Q3",
@@ -182,8 +195,21 @@ def test_relations_keep_each_statement_once_with_the_other_party_s_own_id() -> N
         "since_precision": "month",
     }
     assert records[0].publisher_native_key == "wikidata-statement-Q1-s"
-    assert [r.native["relation"] for r in records[1:]] == ["employer", "honorific"]
+    assert [r.native["relation"] for r in records[1:3]] == ["employer", "honorific"]
     assert "since" not in records[1].native  # an absent date stays absent
+
+
+def test_biography_and_kinship_keep_the_degree_and_the_kind_of_relative() -> None:
+    records = {r.native["statement_id"]: r.native for r in wd.parse_relations(
+        [{k: v["value"] for k, v in row.items()} for row in RELATIONS], "a1")}
+    assert records["Q1-r"]["detail"] == "cousin"
+    assert records["Q1-d"] == {
+        "statement_id": "Q1-d", "subject_qid": "Q1", "relation": "educated_at", "target_qid": "Q40",
+        "target_name": "Example University", "target_kind": "organization",
+        "detail": "Bachelor of Laws", "until": "1985", "until_precision": "year",
+    }
+    assert records["Q1-b"]["relation"] == "place_of_birth"
+    assert "detail" not in records["Q1-o"]
 
 
 def test_licence_and_author_come_from_the_commons_file_page() -> None:
@@ -214,7 +240,7 @@ def test_discovery_then_optional_images_then_an_incremental_run(tmp_path: Path, 
     assert first.state == "PUBLISHED"
     published = list(read_raw_records(read_release_pointer(kwargs["output"], "gh_wikidata_offices")))
     assert sorted(r["payload"]["relation"] for r in published if r["record_type"] == "relation") == [
-        "employer", "honorific", "spouse"
+        "educated_at", "employer", "honorific", "occupation", "place_of_birth", "relative", "spouse"
     ]
     assert not any(h.startswith(("/thumb", "/wiki")) for h in _Handler.hits)  # discovery only
 

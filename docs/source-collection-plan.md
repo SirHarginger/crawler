@@ -18,7 +18,7 @@ new sources in phase 9, the server crawl in phase 10.
 | 1 | **The development database is not moved to the server.** The pipeline is fixed first, then every source is crawled once from empty on the hosting server, and from then on each source runs on its own schedule (`crawl-due`) | Owner, 2026-11-26 |
 | 2 | **Capture every field a source publishes**, or skip it on purpose with the reason written in `fields.yml`. The profile template's fields (name parts, aliases, titles, relatives, business roles, assets, documents, structured addresses) decide what to look for | Owner, 2026-11-15 and 2026-11-26 |
 | 3 | **Raw bytes are always kept.** A better parser re-reads the stored artifacts and never fetches again, so the server crawl does not wait for every parser to be perfect | Architecture, confirmed 2026-11-26 |
-| 4 | **The boundary is unchanged.** The crawler records what was published. Normalizing (countries, dates, names), identity, classes and spelling variants belong to the engine. The empty Ghana spelling table `datasets/gh_name_library/orthography_variants.yml` moves to the engine as `config/ghana_name_variants.yml` | Architecture, 2026-11-26 |
+| 4 | **The boundary is unchanged.** The crawler records what was published. Normalizing (countries, dates, names), identity, classes and spelling variants belong to the engine. The empty name placeholders in `datasets/gh_name_library/` were removed (2026-11-26): spelling classes are the engine's reviewed `config/ghana_name_variants.yml`, and name frequencies come from the engine's own data | Architecture, 2026-11-26 |
 | 5 | **Sanctions formats.** UN: keep the XML. EU: keep XML 1.1, rebuild the parser so nested elements are kept. OFAC: move SDN and Consolidated to the enhanced XML, run beside the legacy file until each record matches. UK: the FCDO UK Sanctions List (the OFSI list closed on 28 Jan 2026); add the ship identification number field | Audit 2026-11-26; **on hold by the owner** |
 | 6 | **Relationships a list states are captured as data:** OFAC "Linked To" and its enhanced-XML relationships, UK parent companies and subsidiaries | Audit 2026-11-26 |
 | 7 | **News discovery uses several sources, never GDELT alone.** GDELT is a discovery index, mirrored locally as a Ghana-first slice of its 15-minute files. The publisher's own page is always the evidence. No customer name is ever sent to GDELT | Owner, 2026-11-10 |
@@ -42,9 +42,9 @@ Small changes that fill profile fields from sources we already crawl.
 
 | Source | Change |
 |---|---|
-| `gh_wikidata_offices` | New queries in `queries/`: education (P69, with start, end and degree), occupation (P106), birthplace (P19), awards (P166), memberships (P463), the kinship detail on relatives (P1039), and relatives with no English label |
-| `gh_parliament` | Check the profile pages for anything still left behind. Party is already captured; the engine drops it today and will store it (engine plan) |
-| Every dataset | Correct `fields.yml` wherever it misdescribes the data: UN `NAME_ORIGINAL_SCRIPT` and FROM/TO year marked "mapped", EU `designationDate` marked "observed empty" |
+| `gh_wikidata_offices` | **Done 2026-11-26.** `queries/biography_education.rq` (P69 with start, end and degree) and `queries/biography_facts.rq` (occupation P106, birthplace P19, awards P166, memberships P463, party P102); the kinship detail on relatives (P1039) and relatives with no English label in `relations_family.rq` |
+| `gh_parliament` | Check the profile pages for anything still left behind. Party is captured, and the engine now stores it |
+| Every dataset | **Done 2026-11-26** for the two known cases: UN `NAME_ORIGINAL_SCRIPT` is retained, not mapped; EU `designationDate` is populated on most records |
 
 ### Sanctions parsing (on hold by the owner)
 

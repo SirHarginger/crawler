@@ -543,6 +543,12 @@ fields:
     - owner_of
     - honorific
     - noble_title
+    - educated_at
+    - occupation
+    - place_of_birth
+    - award
+    - member_of
+    - political_party
   $.target_qid:
     expected_type: string
     cardinality:
@@ -564,7 +570,7 @@ fields:
       max: 1
     required: true
     disposition: retained
-    reason: English label of the other party as published.
+    reason: English label of the other party as published; for a relative with no English label, the name in another language.
     coverage:
       min: 1
       max: 1
@@ -589,6 +595,23 @@ fields:
     - person
     - organization
     - title
+    - occupation
+    - place
+    - award
+  $.detail:
+    expected_type: string
+    cardinality:
+      min: 0
+      max: 1
+    required: false
+    disposition: retained
+    reason: The degree of an education (P512) or the kind of relative (P1039), English label, when the statement states it.
+    coverage:
+      min: 0.0
+      max: 1.0
+    safety_critical: false
+    record_kinds:
+    - relation
   $.since:
     expected_type: string
     cardinality:

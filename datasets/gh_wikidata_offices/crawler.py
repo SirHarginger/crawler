@@ -17,9 +17,15 @@ serves the same Wikidata statements (counts checked identical on 2026-10-15). Th
               the organization an office directs (P2389), logo (P154), website, dates
   relations_* three queries for the same people, each with the other party's English label and
               the statement's dates: family (P22 father, P25 mother, P26 spouse, P40 child,
-              P3373 sibling, P1038 relative), business (P108 employer, P1830 owner of) and
-              titles (P511 honorific, P97 noble title). Three, not one: QLever runs each in
-              seconds but times out on their union (checked live 2026-11-09)
+              P3373 sibling, P1038 relative, with the kinship (P1039) when stated, and a
+              relative's name in any language when Wikidata has no English one), business
+              (P108 employer, P1830 owner of) and titles (P511 honorific, P97 noble title).
+              Three, not one: QLever runs each in seconds but times out on their union
+              (checked live 2026-11-09)
+  biography_* two queries for the same people: education (P69, with the degree, P512) and
+              occupation (P106), place of birth (P19), awards (P166, dated by P585), memberships
+              (P463) and political party (P102). Each statement is a `relation` record like the
+              ones above (checked live 2026-11-26: 3,152 and 7,675 rows, 8 s and 31 s)
 
 The photographs and logos these records name are fetched by a separate enrichment source,
 gh_wikidata_images, from this dataset's latest release: discovery and media acquisition run on
@@ -53,6 +59,7 @@ ENDPOINT = SourceConfig.from_path(ROOT / "metadata.yml").base_url or ""
 QUERY_NAMES = (
     "holdings", "leadership", "persons", "entities",
     "relations_family", "relations_business", "relations_titles",
+    "biography_education", "biography_facts",
 )
 # Structural floors: a result far below these is a broken or truncated query, not a change in
 # who held office.
@@ -270,6 +277,8 @@ def parse_relations(rows: list[dict[str, str]], artifact_id: str) -> list[Parsed
             "target_name": row["targetName"],
             "target_kind": row["targetKind"],
         }
+        # The degree of an education, or the kind of relative ("cousin"), when stated.
+        _put(native, "detail", row.get("detail"))
         _dated(native, "since", row, "start")
         _dated(native, "until", row, "end")
         records[statement] = ParsedRecord(
@@ -284,9 +293,10 @@ def parse_relations(rows: list[dict[str, str]], artifact_id: str) -> list[Parsed
     return list(records.values())
 
 
-class WikidataOfficesParserV2:
-    # v2 (2026-11-09): adds `relation` records from the three relations_* queries.
-    version = "gh-wikidata-offices-v2"
+class WikidataOfficesParser:
+    # 2026-11-09: `relation` records from the three relations_* queries. 2026-11-26: the two
+    # biography_* queries, a relation's `detail` and relatives with no English name.
+    version = "gh-wikidata-offices-2026-11-26"
 
     def parse(self, snapshot: Snapshot, store: BlobStore) -> list[ParsedRecord]:
         queries = {query_url(name): name for name in QUERY_NAMES}
@@ -298,6 +308,8 @@ class WikidataOfficesParserV2:
             "relations_family": parse_relations,
             "relations_business": parse_relations,
             "relations_titles": parse_relations,
+            "biography_education": parse_relations,
+            "biography_facts": parse_relations,
         }
         records: list[ParsedRecord] = []
         found: set[str] = set()
@@ -319,7 +331,7 @@ class GhWikidataOfficesConnector:
     def __init__(self) -> None:
         self.metadata = SourceConfig.from_path(ROOT / "metadata.yml")
         self.metadata.validate()
-        self.parser = WikidataOfficesParserV2()
+        self.parser = WikidataOfficesParser()
         self.inventory = FieldInventory.from_path(ROOT / "fields.yml")
 
     def acquisition_requests(self) -> tuple[FetchRequest, ...]:

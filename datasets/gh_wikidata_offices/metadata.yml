@@ -39,6 +39,6 @@ change_detection: content_hash
 freshness_slo_hours: 336
 anomaly_threshold: 0.3
 request_pacing_seconds: 0.6
-parser_version: gh-wikidata-offices-v2
+parser_version: gh-wikidata-offices-2026-11-26
 base_url: https://qlever.dev/api/wikidata
 expected_content_type: application/sparql-results+json

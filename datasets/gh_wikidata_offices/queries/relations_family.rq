@@ -1,4 +1,4 @@
-SELECT DISTINCT ?person ?statement ?relation ?target ?targetName ?targetKind ?start ?startPrecision ?end ?endPrecision WHERE {
+SELECT DISTINCT ?person ?statement ?relation ?target ?targetName ?targetKind ?detail ?start ?startPrecision ?end ?endPrecision WHERE {
   {
     SELECT DISTINCT ?person WHERE {
       { ?person wdt:P31 wd:Q5; wdt:P39 ?position. { ?position wdt:P17 wd:Q117 } UNION { ?position wdt:P1001 wd:Q117 } }
@@ -10,7 +10,13 @@ SELECT DISTINCT ?person ?statement ?relation ?target ?targetName ?targetKind ?st
   ?person ?prop ?statement. ?statement ?ps ?target.
   BIND("person" AS ?targetKind)
   ?target wdt:P31 wd:Q5.
-  ?target rdfs:label ?targetName FILTER(LANG(?targetName) = "en")
+  # A relative is kept even when Wikidata gives no English name: any published name will do.
+  OPTIONAL { ?target rdfs:label ?englishName FILTER(LANG(?englishName) = "en") }
+  OPTIONAL { ?target rdfs:label ?anyName }
+  BIND(COALESCE(?englishName, ?anyName) AS ?targetName)
+  FILTER(BOUND(?targetName))
+  # What kind of relative ("cousin", "uncle"), when the statement says.
+  OPTIONAL { ?statement pq:P1039 ?kinship. ?kinship rdfs:label ?detail FILTER(LANG(?detail) = "en") }
   OPTIONAL { ?statement pqv:P580 ?sv. ?sv wikibase:timeValue ?start; wikibase:timePrecision ?startPrecision }
   OPTIONAL { ?statement pqv:P582 ?ev. ?ev wikibase:timeValue ?end; wikibase:timePrecision ?endPrecision }
 }

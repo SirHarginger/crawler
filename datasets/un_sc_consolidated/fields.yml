@@ -112,9 +112,8 @@ fields:
     expected_type: string
     cardinality: {min: 0, max: 1}
     required: false
-    disposition: mapped
-    mapping_destination: alias
-    reason: A name in its original (often non-Latin) script is a name form, projected as an alias.
+    disposition: retained
+    reason: "A name in its original (often non-Latin) script, carried verbatim in the payload (1,131 of 3,025 records on 2026-11-26). The screening engine does not yet read it as a name form; until it does, it is retained, not mapped."
     coverage: {min: 0.0, max: 1.0}
   $.TITLE.VALUE:
     expected_type: string
